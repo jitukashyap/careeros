@@ -3,13 +3,7 @@ import { Coach, Debrief } from "./Coach";
 import { useState, useEffect } from "react";
 import { type Job, type State, stages } from "./model";
 import { evidence, needsAction, review } from "./inbox";
-import {
-  ChartNoAxesColumn,
-  ArrowUpRight,
-  Clock,
-  BookmarkCheck,
-  MessageCircleQuestion,
-} from "lucide-react";
+import { ChartNoAxesColumn, Clock, MessageCircleQuestion } from "lucide-react";
 export function stats(s: State) {
   const roles = s.jobs.filter((j) => !j.archived && j.stage !== "Saved");
   const unique = new Set(roles.map((j) => j.company.toLowerCase().trim()));
@@ -55,7 +49,12 @@ export function Summary({
           return (
             <div key={stage} className="metric">
               <span>{stage}</span>
-              <progress className={"m" + i} value={n} max={roles.length || 1} />
+              <progress
+                aria-label={stage + " applications"}
+                className={"m" + i}
+                value={n}
+                max={roles.length || 1}
+              />
               <b>{n}</b>
             </div>
           );
@@ -111,72 +110,6 @@ function Picker({
         ))}
       </select>
     </label>
-  );
-}
-export function Compare({
-  jobs,
-  details,
-}: {
-  jobs: Job[];
-  details: (j: Job) => void;
-}) {
-  const [ids, change] = useState([jobs[0]?.id, jobs[1]?.id]);
-  if (jobs.length < 2)
-    return (
-      <div className="empty">
-        <BookmarkCheck />
-        <h2>Add two roles to compare</h2>
-      </div>
-    );
-  const pair = ids.map((id, i) => jobs.find((j) => j.id === id) ?? jobs[i]);
-  const fields: [string, (j: Job) => string][] = [
-    ["Role", (j) => j.title],
-    ["Stage", (j) => j.stage],
-    ["Location", (j) => [j.location, j.mode].filter(Boolean).join(" · ")],
-    ["Salary", (j) => j.salary],
-    ["Applied", (j) => j.applied],
-    ["Latest email", (j) => evidence(j)[0]?.kind],
-    ["Requirements", (j) => j.description],
-    ["Notes", (j) => j.notes],
-  ];
-  return (
-    <section className="pane compare">
-      <div className="pair">
-        {pair.map((j, i) => (
-          <Picker
-            key={i}
-            label={"Role " + (i + 1)}
-            id={j.id}
-            jobs={jobs.filter((x) => x.id !== pair[1 - i].id)}
-            choose={(v) => change(i ? [pair[0].id, v] : [v, pair[1].id])}
-          />
-        ))}
-      </div>
-      {fields.map(([label, read]) => (
-        <div className="compareRow" key={label}>
-          <h3>{label}</h3>
-          <div className="pair">
-            {pair.map((j, i) => (
-              <div key={i} className="note">
-                {read(j) || "—"}
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-      <div className="pair">
-        {pair.map((j, i) => (
-          <button key={i} className="link" onClick={() => details(j)}>
-            Open {j.company}
-            <ArrowUpRight />
-          </button>
-        ))}
-      </div>
-      <p>
-        To fill in missing requirements, edit the job description. Emails may
-        omit the salary, location or application date.
-      </p>
-    </section>
   );
 }
 export function Practice({
@@ -266,6 +199,9 @@ function Answers({
       <div className="row questionNav">
         {qs.map((q, k) => (
           <button
+            aria-label={
+              "Question " + (k + 1) + (answers[q]?.trim() ? ", drafted" : "")
+            }
             aria-pressed={i === k}
             className={answers[q]?.trim() ? "answered" : ""}
             key={q}
@@ -274,8 +210,9 @@ function Answers({
             {k + 1}
           </button>
         ))}
-        <div className="spacer" />
-        {qs.filter((q) => answers[q]?.trim()).length} / 5 drafted
+        <span className="draftCount">
+          {qs.filter((q) => answers[q]?.trim()).length} / {qs.length} drafted
+        </span>
       </div>
       <h2>{q}</h2>
       <p>

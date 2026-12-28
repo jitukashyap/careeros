@@ -1,3 +1,4 @@
+import { Versions } from "./Versions";
 import { useState, useRef } from "react";
 import { Download, FileText } from "lucide-react";
 import { requirements, pdfText } from "./coverage";
@@ -33,7 +34,9 @@ export function Match({
   shared: boolean;
 }) {
   const initial = posting
-    ? [posting.title, posting.description].join("\n")
+    ? posting.source === "Compare"
+      ? posting.description
+      : [posting.title, posting.description].join("\n")
     : "";
   const [description, jd] = useState(initial),
     [terms, setTerms] = useState(requirements(initial).join(", ")),
@@ -155,6 +158,7 @@ export function Match({
               value={description}
               onChange={(e) => {
                 pick("");
+                label("");
                 choose(e.target.value);
               }}
             />
@@ -248,6 +252,19 @@ export function Match({
           {working ? "Reading PDFs…" : msg}
           {skills.length > 60 ? "Choose up to 60 requirements." : ""}
         </div>
+        {(!description.trim() || !skills.length || !variants.length) && (
+          <p>
+            To compare, add{" "}
+            {[
+              !description.trim() ? "a job description" : "",
+              !skills.length ? "at least one skill" : "",
+              !variants.length ? "a résumé" : "",
+            ]
+              .filter(Boolean)
+              .join(" and ")}
+            .
+          </p>
+        )}
         <div className="actions">
           <button
             className="primary"
@@ -282,11 +299,16 @@ export function Match({
       {r && (
         <div className="pane" ref={output} aria-live="polite">
           <div className="eyebrow">
-            {reports.length > 1
-              ? "Best evidence · " + reports[0].name
-              : "Suggested focus"}
+            {reports.length > 1 ? "Version comparison" : "Suggested focus"}
           </div>
           <h2>{r.focus} résumé</h2>
+          <button
+            className="control jumpPlan"
+            onClick={() => document.getElementById("resumePlan")?.focus()}
+          >
+            View plan and AI options
+          </button>
+          {reports.length > 1 && <Versions reports={reports} />}
           {reports.map((v, i) => (
             <button
               className="variant"
@@ -343,6 +365,10 @@ export function Match({
               and results against the original JD.
             </p>
           )}
+          <div id="resumePlan" className="planAnchor" tabIndex={-1}>
+            <Modes mode={mode} change={change} />
+            <Review key={mode + active} shared={shared} mode={mode} r={r} />
+          </div>
           <h3>Evidence by requirement</h3>
           {r.rows.map((x) => (
             <details key={x.term} className="proof">
@@ -392,7 +418,6 @@ export function Match({
               Save report
             </button>
           </div>
-          <Review key={mode + active} shared={shared} mode={mode} r={r} />
         </div>
       )}
     </section>

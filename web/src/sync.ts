@@ -29,7 +29,11 @@ export function mergeMailbox(s: MailStore, rows: Candidate[]) {
     updated = 0;
   const sorted = rows
     .slice()
-    .sort((a, b) => a.events.at(-1)!.at.localeCompare(b.events.at(-1)!.at));
+    .sort((a, b) =>
+      a.events[a.events.length - 1].at.localeCompare(
+        b.events[b.events.length - 1].at,
+      ),
+    );
   for (const row of sorted) {
     const fresh = row.events.filter((e) => !seen.has(e.id));
     if (!fresh.length) continue;

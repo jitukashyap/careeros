@@ -250,6 +250,9 @@ export function handler(assets) {
           headers: {
             ...headers,
             "Content-Type": type,
+            ...(path.startsWith("/assets/") && /-[A-Za-z0-9_-]{8}\.(js|mjs|css|woff2)$/.test(path)
+              ? { "Cache-Control": "private, max-age=31536000, immutable" }
+              : {}),
             ...(path === "/careeros-offline.html"
               ? {
                   "Content-Disposition":

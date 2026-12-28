@@ -9,13 +9,20 @@ import {
   type Task,
 } from "./model";
 import { seed, type Message } from "./inbox";
-import { zipSync, strToU8 } from "fflate";
+
 import { exclude, mergeMailbox, type SyncInfo, type MailStore } from "./sync";
 import { parseInbox } from "./inbox";
 export const hosted = import.meta.env.MODE === "hosted";
 export const demo = hosted || import.meta.env.MODE === "demo";
 let token = "";
-import { mutate, request, readCloud, migrateLegacy, type Local } from "./cloud";
+import {
+  timeoutSignal,
+  mutate,
+  request,
+  readCloud,
+  migrateLegacy,
+  type Local,
+} from "./cloud";
 const key = "workspace";
 const dataElement = document.getElementById("personal-seed");
 export const personal = !!dataElement;
@@ -194,6 +201,7 @@ export async function getFile(id: string, name: string) {
   download(await fileData(id), name);
 }
 export async function exportAll(s: State, legacy?: Local) {
+  const { zipSync, strToU8 } = await import("fflate");
   let data: Record<string, Uint8Array> = {
     "tracker.json": strToU8(JSON.stringify(s, null, 2)),
   };
@@ -238,7 +246,7 @@ export async function pullMailbox(): Promise<SyncInfo> {
   const snapshot = await readCloud();
   const r = await fetch("/sync/mail", {
     cache: "no-store",
-    signal: AbortSignal.timeout(20000),
+    signal: timeoutSignal(20000),
   });
   if (!r.ok)
     throw Error(

@@ -30,7 +30,7 @@ const canon = (s: string) =>
     .toLowerCase()
     .replace(/bangalore/g, "bengaluru")
     .replace(/\s+/g, " ");
-const same = (a: string, b: string) => canon(a) === canon(b);
+
 const clean = (s: string) => s.split(/[?#]/)[0].replace(/\/$/, "");
 export function rank(
   postings: Posting[],
@@ -46,6 +46,14 @@ export function rank(
     cv ? fit(cv, "", skills).proven.map((x) => x.term) : [],
   );
   const seen = new Set<string>();
+  const byURL = new Map<string, Job>();
+  const named = new Set<string>();
+  const identity = (j: { title: string; company: string }) =>
+    JSON.stringify([canon(j.company), canon(j.title)]);
+  for (const j of applied) {
+    if (j.url && !byURL.has(clean(j.url))) byURL.set(clean(j.url), j);
+    named.add(identity(j));
+  }
   const result = [];
   for (const p of postings) {
     const key = clean(p.url);
@@ -83,10 +91,8 @@ export function rank(
     const stretch =
       years >= 0 &&
       (Number.isFinite(yearsMin) ? yearsMin > years : senior && years < 4);
-    const tracked = applied.find((j) => j.url && clean(j.url) === key);
-    const possible =
-      !tracked &&
-      applied.some((j) => same(p.title, j.title) && same(p.company, j.company));
+    const tracked = byURL.get(key);
+    const possible = !tracked && named.has(identity(p));
     const matchesTitle = skills.filter((x) => hasTerm(p.title, x));
     const demonstrated = matched.filter((x) => proof.has(x));
     const points =

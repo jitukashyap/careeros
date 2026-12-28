@@ -1,0 +1,427 @@
+.how,
+.lab details.how {
+  margin: 0 0 1.1rem;
+  max-width: 78rem;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #344660;
+}
+.how summary,
+.lab .how summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: 8px;
+  color: #4246b3;
+  cursor: pointer;
+  font-size: 0.94rem;
+  font-weight: 600;
+  padding: 6px 0;
+  list-style: none;
+}
+.how summary::-webkit-details-marker {
+  display: none;
+}
+.how summary:after {
+  content: "";
+  height: 7px;
+  width: 7px;
+  transform: rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  margin: 0 6px 4px;
+}
+.how[open] summary:after {
+  transform: rotate(225deg);
+  margin: 4px 6px 0;
+}
+.how ol {
+  background: #f1f4fd;
+  border-radius: 12px;
+  margin: 6px 0 18px;
+  padding: 16px 24px 16px 42px;
+}
+.how li + li {
+  margin-top: 8px;
+}
+.how li::marker {
+  color: #4649ae;
+  font-weight: 700;
+}
+.modes .how,
+.lab .modes .how {
+  margin-bottom: 4px;
+}
+.modes p,
+.lab .modes p {
+  margin: 8px 0 0;
+}
+.lab .rail button,
+.modes .rail button {
+  font-size: 0.91rem;
+}
+.weighing,
+.weighing > div,
+.weighing .results,
+.versions,
+.lab .pane {
+  min-width: 0;
+}
+.scopeTabs {
+  display: flex;
+  gap: 8px;
+  padding: 5px;
+  background: #ecf0fa;
+  border-radius: 14px;
+}
+.scopeTabs button {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 3px 9px;
+  flex: 1;
+  padding: 12px;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.scopeTabs small {
+  grid-column: 1/-1;
+  color: #56637e;
+  font-size: 0.875rem;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+.scopeTabs button[aria-pressed="true"] {
+  background: white;
+  color: #363abc;
+  box-shadow: 0 1px 6px #2734751a;
+}
+.lab .bar,
+.lab .bar .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.lab .bar h2,
+.lab .bar h3 {
+  margin: 0;
+}
+.lab .bar + .slotGrid,
+.lab .bar + p {
+  margin-top: 10px;
+}
+.lab .slotGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+  gap: 14px;
+}
+.slot,
+.outcome {
+  border: 1px solid #dbe1f0;
+  border-radius: 14px;
+  padding: 18px;
+  background: #f8f9fd;
+  min-width: 0;
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.letter {
+  display: inline-grid;
+  width: 1.85rem;
+  height: 1.85rem;
+  place-items: center;
+  color: #393db1;
+  background: #e7eaff;
+  border-radius: 8px;
+  font-weight: 700;
+  margin-right: 9px;
+  font-size: 0.94rem;
+}
+.slot:nth-child(2n) .letter,
+.outcome:nth-child(2n) .letter,
+.scrollGrid thead th:nth-child(odd) .letter {
+  background: #ddf4ee;
+  color: #146354;
+}
+.slot .bar button {
+  min-height: 32px;
+  padding: 4px;
+}
+.slot p svg {
+  vertical-align: middle;
+  color: #117456;
+  margin-right: 4px;
+}
+.lab .jobQuery {
+  position: relative;
+  display: block;
+  margin: 12px 0;
+}
+.jobQuery svg {
+  position: absolute;
+  left: 14px;
+  top: 13px;
+}
+.lab .jobQuery input {
+  padding-left: 42px;
+}
+.lab select {
+  appearance: none;
+  background: white url("/select.svg") no-repeat right 12px center;
+  padding-right: 36px;
+  text-overflow: ellipsis;
+}
+.lab textarea {
+  resize: vertical;
+}
+.lab .actions > span,
+.lab small {
+  font-size: 0.9rem;
+  color: #556580;
+  font-weight: 450;
+}
+.cvLine {
+  padding: 14px 0 18px;
+  border-block: 1px solid var(--line);
+  margin: 16px 0;
+}
+.lab .cvLine h3 small {
+  margin-left: 8px;
+}
+.lab .cvLine .split {
+  grid-template-columns: minmax(0, 2fr) minmax(210px, 1fr);
+  align-items: center;
+}
+.lab .cvLine textarea {
+  max-height: 230px;
+}
+.results {
+  margin-top: 18px;
+}
+.results:focus {
+  outline: none;
+}
+.results h2 {
+  display: block;
+}
+.lab .results > .bar,
+.lab .results > h3,
+.lab .results > .modes,
+.lab .versions {
+  margin-top: 26px;
+}
+.lab .outcome {
+  background: white;
+  border-top: 3px solid #716ee6;
+}
+.lab .outcome:nth-child(even) {
+  border-top-color: #29957f;
+}
+.outcome .score {
+  margin: 14px 0 6px;
+  color: #4b5e79;
+  font-size: 0.92rem;
+}
+.score strong {
+  font-size: 1.7rem;
+  color: #1b2a4a;
+  margin-right: 4px;
+  letter-spacing: -0.04em;
+}
+.outcome progress {
+  accent-color: #5755cd;
+  width: 100%;
+  display: block;
+  height: 10px;
+}
+.outcome:nth-child(even) progress {
+  accent-color: #258975;
+}
+.lab .outcome details {
+  margin: 5px 0 0;
+}
+.scrollGrid {
+  max-width: 100%;
+  overflow: auto;
+  max-height: 65vh;
+  isolation: isolate;
+  border: 1px solid #dce1ef;
+  border-radius: 12px;
+  margin: 14px 0 20px;
+}
+.scrollGrid table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 0.94rem;
+  color: #39455c;
+  text-align: left;
+  line-height: 1.5;
+}
+.scrollGrid td,
+.scrollGrid th {
+  vertical-align: top;
+  padding: 14px 16px;
+  min-width: 185px;
+  max-width: 400px;
+  border-bottom: 1px solid #e6eaf2;
+  background: #fff;
+  white-space: pre-line;
+}
+.scrollGrid th {
+  font-weight: 620;
+}
+.scrollGrid th:first-child {
+  width: 19%;
+  min-width: 145px;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: 1px solid #e6eaf2;
+  background: #fafbfe;
+}
+.scrollGrid thead th {
+  background: #f1f4fb;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: #22304a;
+}
+.scrollGrid thead th:first-child {
+  z-index: 3;
+  background: #f1f4fb;
+}
+.scrollGrid tr:last-child td,
+.scrollGrid tbody tr:last-child th {
+  border-bottom: none;
+}
+.lab .scrollGrid details,
+.lab .scrollGrid summary {
+  margin: 0;
+  padding: 0;
+  font-size: 0.94rem;
+}
+.lab .scrollGrid details[open] summary {
+  margin-bottom: 10px;
+}
+.scrollGrid small {
+  display: block;
+  margin-top: 3px;
+}
+.lab .scrollGrid .good {
+  color: #14654d;
+}
+.lab .scrollGrid .partial {
+  color: #875300;
+}
+.lab .scrollGrid .missing {
+  color: #a03f20;
+}
+.lab .aiPlan h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #343b86;
+}
+.lab .aiPlan .preline {
+  margin-top: 14px;
+}
+.lab .control {
+  height: auto;
+  min-height: 44px;
+  padding-block: 8px;
+}
+.lab .primary,
+.lab .control {
+  white-space: normal;
+}
+.lab .variant span {
+  min-width: 0;
+}
+.lab .variant b {
+  flex: none;
+}
+@media (max-width: 700px) {
+  .lab .cvLine .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lab .slotGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scopeTabs {
+    gap: 4px;
+  }
+  .scopeTabs button {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.94rem;
+    line-height: 1.35;
+    padding: 10px 5px;
+  }
+  .scopeTabs small {
+    display: none;
+  }
+  .slot,
+  .outcome,
+  .reviewBox {
+    padding: 12px;
+  }
+  .scrollGrid td,
+  .scrollGrid th {
+    min-width: 136px;
+    padding: 10px;
+  }
+  .scrollGrid th:first-child {
+    min-width: 100px;
+    max-width: 115px;
+  }
+  .lab .bar .actions {
+    gap: 8px;
+  }
+  .lab .actions {
+    gap: 6px;
+  }
+  .lab .actions span {
+    flex-basis: 100%;
+  }
+}
+.checkPlan {
+  border-bottom: 1px solid #ccd4ec;
+  padding: 0 0 12px;
+  margin-bottom: 20px;
+}
+.checkPlan ol {
+  padding-left: 22px;
+  color: #2d3e5b;
+  line-height: 1.6;
+}
+.checkPlan li + li {
+  margin-top: 8px;
+}
+.checkPlan li::marker {
+  color: #3e46ad;
+  font-weight: 700;
+}
+.checkPlan select {
+  max-width: 420px;
+}
+.lab .jumpPlan {
+  margin-bottom: 16px;
+  color: #383db1;
+  background: #f5f6ff;
+}
+.planAnchor {
+  padding-top: 12px;
+  scroll-margin: 16px;
+}
+.planAnchor:focus {
+  outline: 0;
+}

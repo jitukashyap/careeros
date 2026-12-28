@@ -1,14 +1,22 @@
 import { useAlerts, ReminderTools } from "./Alerts";
 import { saveCalendar } from "./calendar";
 import { Modes, initialMode, type Mode } from "./Modes";
-import { Discover, defaultSearch } from "./Discover";
+import { defaultSearch } from "./preferences";
 import type { Posting } from "./jobs";
-import { Compass } from "lucide-react";
-import { Match } from "./Match";
-import React, { useEffect, useState, useRef, type ReactNode } from "react";
+import { CircleHelp } from "lucide-react";
+
+import React, {
+  lazy,
+  Suspense,
+  useMemo,
+  useLayoutEffect,
+  useEffect,
+  useState,
+  useRef,
+  type ReactNode,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ChartNoAxesColumn,
   Scale,
   MessageCircleQuestion,
   RefreshCw,
@@ -35,7 +43,6 @@ import {
   Upload,
   Archive,
   PenLine,
-  LayoutGrid,
   Bookmark,
   Send,
   MessagesSquare,
@@ -64,28 +71,51 @@ import {
 } from "./model";
 import { ImportPanel, Timeline } from "./Import";
 import { evidence, latest, review, needsAction, thread } from "./inbox";
-import { Summary, Practice, Compare } from "./Dashboard";
+
+import { PageGuide } from "./guide";
+import "./comparison.css";
+
 import { type SyncInfo } from "./sync";
 import * as db from "./store";
 import { Brand, Logo } from "./Brand";
-const pages = [
-  "Applications",
-  "Reminders",
-  "Résumés",
-  "Compare",
-  "Practice",
-  "Insights",
-  "Discover",
-];
-const icons = [
-  LayoutGrid,
-  Bell,
-  FileText,
-  Scale,
-  MessageCircleQuestion,
-  ChartNoAxesColumn,
-  Compass,
-];
+import { Shell, StageSummary, pages, morePages } from "./Shell";
+import { indexTracker, searchTracker, defaultFilters, views } from "./tracker";
+import "./theme.css";
+const Discover = lazy(() =>
+  import("./Discover").then((m) => ({ default: m.Discover })),
+);
+const Compare = lazy(() =>
+  import("./Compare").then((m) => ({ default: m.Compare })),
+);
+const Match = lazy(() => import("./Match").then((m) => ({ default: m.Match })));
+const Practice = lazy(() =>
+  import("./Dashboard").then((m) => ({ default: m.Practice })),
+);
+const Summary = lazy(() =>
+  import("./Dashboard").then((m) => ({ default: m.Summary })),
+);
+class PageBoundary extends React.Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <section className="empty" role="alert">
+        <h2>This page couldn’t load</h2>
+        <p>Check your connection and reload. Unsaved text will be cleared.</p>
+        <button className="control" onClick={() => location.reload()}>
+          Reload CareerOS
+        </button>
+      </section>
+    ) : (
+      this.props.children
+    );
+  }
+}
 const stepIcons = [Bookmark, Send, MessagesSquare, Trophy, Archive];
 const displayDate = (t: string) =>
   new Date(t.length === 10 ? t + "T12:00" : t).toLocaleDateString(undefined, {
@@ -118,17 +148,66 @@ function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    const origin = document.activeElement;
+    const fallback = typeof dialog.showModal !== "function";
+    function fallbackKeys(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const controls = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href]",
+        ),
+      ).filter((el) => el.getClientRects().length > 0);
+      const first = controls[0],
+        last = controls[controls.length - 1];
+      if (!first) return;
+      if (
+        e.shiftKey &&
+        (document.activeElement === first ||
+          document.activeElement?.tagName === "H2")
+      ) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    if (!fallback) dialog.showModal();
+    else {
+      dialog.setAttribute("open", "");
+      dialog.classList.add("fallbackDialog");
+      dialog.addEventListener("keydown", fallbackKeys);
+    }
+
     const prior = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prior;
+      dialog.removeEventListener("keydown", fallbackKeys);
+      if (dialog.open) dialog.close?.();
+      if (origin instanceof HTMLElement && origin.isConnected)
+        origin.focus({ preventScroll: true });
     };
   }, []);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.scrollTop = 0;
+    el.querySelector<HTMLElement>(".surface")?.scrollTo(0, 0);
+    el.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+  }, [title]);
   return (
     <dialog
       ref={ref}
+      role="dialog"
+      aria-modal="true"
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
@@ -140,7 +219,7 @@ function Modal({
     >
       <div className="surface">
         <div className="row modalHead">
-          <h2>{title}</h2>
+          <h2 tabIndex={-1}>{title}</h2>
           <button type="button" aria-label="Close" onClick={close}>
             <X />
           </button>
@@ -150,7 +229,7 @@ function Modal({
     </dialog>
   );
 }
-const defaultFilters = { mode: "", company: "", stage: "", hasTask: false };
+
 function App() {
   const [profile, setProfile] = useState<{
       name: string;
@@ -228,6 +307,7 @@ function App() {
     [tab, show] = useState("All"),
     [sort, sortBy] = useState("Last updated"),
     [filters, filter] = useState(defaultFilters);
+  const [firstJob, setFirstJob] = useState("");
   const [modal, open] = useState(""),
     [job, edit] = useState<Job>(blank),
     [task, change] = useState<Task>(),
@@ -298,6 +378,7 @@ function App() {
   function go(i: number) {
     close();
     nav(i);
+    setFirstJob("");
     chooseListing(undefined);
     window.scrollTo(0, 0);
     practiceRole("");
@@ -306,6 +387,24 @@ function App() {
     show("All");
   }
   const alerts = useAlerts(state?.tasks, clock);
+  const tracker = useMemo(
+    () => indexTracker(state?.jobs ?? [], state?.tasks ?? []),
+    [state],
+  );
+  const rows = useMemo(
+    () => searchTracker(tracker, tab, query, filters, sort),
+    [tracker, tab, query, filters, sort],
+  );
+  const [limit, more] = useState(40);
+  useEffect(() => more(40), [tab, query, filters, sort]);
+  const prevPage = useRef(page);
+  useEffect(() => {
+    document.title = pages[page] + " · CareerOS";
+    if (prevPage.current !== page) {
+      document.getElementById("page-title")?.focus({ preventScroll: true });
+      prevPage.current = page;
+    }
+  }, [page]);
   if (!state)
     return (
       <div className="landing">
@@ -345,55 +444,11 @@ function App() {
     );
   const s = state;
   const displayName = profile?.name || (db.hosted ? "My profile" : s.name);
-  const hasRealJobs = s.jobs.some((j) => !j.archived);
+  const hasRealJobs = tracker.counts.All > 0;
   const active = s.jobs.filter((j) => !j.archived && j.stage !== "Closed");
-  const tasks = s.tasks
-    .slice()
-    .sort(
-      (a, b) => Number(a.done) - Number(b.done) || a.due.localeCompare(b.due),
-    );
-  const next = (j: Job) => tasks.find((t) => !t.done && t.job === j.id);
-  const matches = (str: string) =>
-    str.toLowerCase().includes(query.trim().toLowerCase());
-  const jobs = s.jobs
-    .filter(
-      (j) =>
-        (tab === "Archived"
-          ? j.archived
-          : !j.archived &&
-            (tab === "All" ||
-              (tab === "Review"
-                ? review(j)
-                : tab === "Requests"
-                  ? needsAction(j)
-                  : tab === "Viewed"
-                    ? latest(j)?.kind === "Viewed"
-                    : (j.stage === "Closed") === (tab === "Closed")))) &&
-        matches(
-          [
-            j.company,
-            j.title,
-            j.location,
-            j.notes,
-            ...evidence(j).flatMap((e) => [e.kind, e.source]),
-          ].join(" "),
-        ) &&
-        (!filters.mode || j.mode === filters.mode) &&
-        (!filters.stage || j.stage === filters.stage) &&
-        (!filters.company || j.company === filters.company) &&
-        (!filters.hasTask || next(j)),
-    )
-    .sort((a, b) =>
-      sort === "Company"
-        ? a.company.localeCompare(b.company)
-        : sort === "Next reminder"
-          ? (next(a)?.due ?? "z").localeCompare(next(b)?.due ?? "z")
-          : sort === "Date added"
-            ? b.created.localeCompare(a.created)
-            : (latest(b)?.at ?? b.updated).localeCompare(
-                latest(a)?.at ?? a.updated,
-              ),
-    );
+  const tasks = tracker.ordered;
+  const next = (j: Job) => tracker.pending.get(j.id);
+  const jobs = rows.map((r) => r.job);
   const due = tasks.filter((t) => !t.done && Date.parse(t.due) <= clock);
   const count = Object.values(filters).filter(Boolean).length;
   const patch = (x: Partial<Job>) => edit({ ...job, ...x });
@@ -422,7 +477,7 @@ function App() {
     open(t ? "Edit reminder" : "Add reminder");
   }
   function move(j: Job, stage: Stage) {
-    if (j.stage === stage) return;
+    if (j.stage === stage || j.archived) return;
     let update = {
       ...j,
       stage,
@@ -441,7 +496,9 @@ function App() {
       "Moved to " + stage,
       () => {
         open("");
-        show(stage === "Closed" ? "Closed" : "Active");
+        if (tab !== "All" && tab !== "Archived")
+          show(stage === "Closed" ? "Closed" : "Active");
+        if (filters.stage) filter({ ...filters, stage: "" });
       },
     );
   }
@@ -527,7 +584,7 @@ function App() {
           </button>
         )}
         <button
-          aria-label="Delete reminder"
+          aria-label={"Delete reminder " + t.title}
           onClick={() =>
             request(
               "Delete reminder",
@@ -547,7 +604,7 @@ function App() {
       <article
         key={j.id}
         className="card"
-        draggable
+        draggable={!j.archived}
         onDragStart={(e) => {
           e.dataTransfer.setData("text/plain", j.id);
           drag(j.id);
@@ -560,7 +617,7 @@ function App() {
           <div className="grow company">{j.company}</div>
           <button
             className="dots"
-            aria-label={"Actions for " + j.company}
+            aria-label={"Actions for " + j.title + " at " + j.company}
             onClick={(e) => {
               e.stopPropagation();
               edit(j);
@@ -570,7 +627,9 @@ function App() {
             <Ellipsis />
           </button>
         </div>
-        <button className="jobTitle">{j.title}</button>
+        <button className="jobTitle" aria-label={j.title + " at " + j.company}>
+          {j.title}
+        </button>
         <div className="meta">
           <MapPin />
           {j.location || j.mode || "Location unspecified"}
@@ -600,7 +659,7 @@ function App() {
           {j.resume && <Paperclip />}
           {j.url && safeLink(j.url) && (
             <a
-              aria-label="Open listing"
+              aria-label={"Open listing for " + j.title + " at " + j.company}
               onClick={(e) => e.stopPropagation()}
               href={j.url}
               target="_blank"
@@ -614,60 +673,79 @@ function App() {
     );
   }
   const list = () => (
-    <div className="list">
-      {jobs.map((j) => (
-        <div className="entry" key={j.id}>
+    <div className="list jobList" role="list" aria-label="Applications">
+      <div className="tableHeader" aria-hidden="true">
+        <span>Role &amp; company</span>
+        <span>Activity</span>
+        <span>Updated</span>
+        <span>Stage</span>
+        <span />
+      </div>
+      {rows.slice(0, limit).map(({ job: j, last, request }) => (
+        <div className="entry" role="listitem" key={j.id}>
           <Brand name={j.company} />
           <button className="grow" onClick={() => details(j)}>
             <strong>{j.title}</strong>
             <span>
               {[j.company, j.location || j.mode].filter(Boolean).join(" · ")}
-              {latest(j) && (
+              {last && (
                 <small className="phoneMail">
-                  {latest(j)?.kind} · {displayDate(latest(j)!.at)}
+                  {last?.kind} · {displayDate(last.at)}
+                </small>
+              )}
+              {!last && (
+                <small className="phoneMail">
+                  {next(j)
+                    ? "Reminder · " + relative(next(j)!.due)
+                    : j.salary || "Updated " + displayDate(j.updated)}
                 </small>
               )}
             </span>
           </button>
-          <span
-            className={
-              "optional mailType " + (needsAction(j) ? "attention" : "")
-            }
-          >
-            {latest(j) ? (
+          <span className={"optional mailType " + (request ? "attention" : "")}>
+            {last ? (
               <>
                 <Mail />
-                {latest(j)?.kind}
+                {last?.kind}
+              </>
+            ) : next(j) ? (
+              <>
+                <CalendarClock />
+                Reminder · {relative(next(j)!.due)}
               </>
             ) : (
-              j.salary
+              j.salary || "No update"
             )}
           </span>
           <span className="optional mailDate">
-            {latest(j) ? (
-              thread(latest(j)!) ? (
+            {last ? (
+              thread(last) ? (
                 <a
-                  href={thread(latest(j)!)}
+                  aria-label={
+                    "Open email for " +
+                    j.company +
+                    " on " +
+                    displayDate(last.at)
+                  }
+                  href={thread(last)}
                   className="link"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {displayDate(latest(j)!.at)} <ExternalLink />
+                  {displayDate(last.at)} <ExternalLink />
                 </a>
               ) : (
-                displayDate(latest(j)!.at)
+                displayDate(last.at)
               )
-            ) : j.applied ? (
-              displayDate(j.applied)
             ) : (
-              "—"
+              displayDate(j.updated)
             )}
           </span>
           <span className={"status s" + stages.indexOf(j.stage)}>
             {j.stage}
           </span>
           <button
-            aria-label="Job actions"
+            aria-label={"Actions for " + j.title + " at " + j.company}
             onClick={() => {
               edit(j);
               open("Job actions");
@@ -677,6 +755,16 @@ function App() {
           </button>
         </div>
       ))}
+      {rows.length > limit && (
+        <div role="listitem" className="loadMore">
+          <span>
+            Showing {limit} of {rows.length}
+          </span>
+          <button className="control" onClick={() => more(limit + 40)}>
+            Show more jobs
+          </button>
+        </div>
+      )}
     </div>
   );
   const notices = error && (
@@ -690,7 +778,7 @@ function App() {
   };
   const newButton =
     page === 0 ? (
-      <button className="control" onClick={() => form()}>
+      <button className="primary" onClick={() => form()}>
         <Plus />
         Add job
       </button>
@@ -704,86 +792,40 @@ function App() {
     ) : null;
   return (
     <>
-      <header>
-        <div className="frame top">
-          <Logo />
-          <nav>
-            {[0, 6, 2, 4, 1, 3, 5].map((i) => {
-              const p = pages[i];
-              const Icon = icons[i];
-              return (
-                <button
-                  key={p}
-                  className={
-                    (i === page ? "current " : "") +
-                    ([1, 3, 5].includes(i) ? "compactHide" : "")
-                  }
-                  onClick={() => go(i)}
-                >
-                  <Icon />
-                  {i === 0 ? (
-                    <>
-                      <span className="longLabel">{p}</span>
-                      <span className="shortLabel">Tracker</span>
-                    </>
-                  ) : (
-                    p
-                  )}
-                </button>
-              );
-            })}
-            <button
-              className={
-                "moreNav " + ([1, 3, 5].includes(page) ? "current" : "")
-              }
-              onClick={() => open("More")}
-            >
-              <Ellipsis />
-              More
-            </button>
-          </nav>
-          <div className="spacer" />
-          {db.demo && (
-            <button className="preview" onClick={() => open("Settings")}>
-              {db.hosted ? displayName : "On this device"}
-            </button>
-          )}
-          <button
-            className="alerts"
-            aria-label="Notifications"
-            onClick={() => open("Notifications")}
-          >
-            <Bell />
-            {due.length > 0 && <i />}
-          </button>
-          <button
-            aria-label="Profile and settings"
-            title={displayName}
-            className="avatar"
-            onClick={() => open("Settings")}
-          >
-            {displayName
-              .split(" ")
-              .map((n) => n[0])
-              .slice(0, 2)
-              .join("")
-              .toUpperCase()}
-          </button>
-        </div>
-      </header>
-      <main className="frame">
+      <Shell
+        page={page}
+        name={displayName}
+        go={go}
+        open={open}
+        mode={mode}
+        due={due.length}
+      />
+      <main id="main" tabIndex={-1} className={"frame workspace page" + page}>
         <div className="pageTitle row">
           <div className="grow">
-            <h1>{pages[page]}</h1>
+            <div className="headline">
+              <h1 id="page-title" tabIndex={-1}>
+                {pages[page]}
+              </h1>
+              <button
+                aria-label={"How to use " + pages[page]}
+                className="guideButton"
+                aria-haspopup="dialog"
+                title={"How to use " + pages[page]}
+                onClick={() => open("How to use " + pages[page])}
+              >
+                <CircleHelp aria-hidden />
+              </button>
+            </div>
             <p>
               {page === 0
-                ? "Track your applications and follow up on inbox updates."
+                ? "Track your job search and follow up on next steps."
                 : page === 1
                   ? "Manage follow-ups and deadlines in your local time."
                   : page === 2
                     ? "Compare your versions with a job description and find missing evidence."
                     : page === 3
-                      ? "Compare requirements, compensation and next steps side by side."
+                      ? "Choose between jobs or find the strongest résumé for one role."
                       : page === 4
                         ? "Rehearse for a role, review your answers and record interview rounds."
                         : page === 6
@@ -793,6 +835,7 @@ function App() {
           </div>
           {newButton}
         </div>
+
         {!modal && notices}
         {db.hosted && legacy && !migration && !db.alreadyImported() && (
           <div className="legacy">
@@ -802,418 +845,492 @@ function App() {
             </button>
           </div>
         )}
-        {page === 0 ? (
-          <>
-            {db.hosted ? (
-              <div className="mailBar hosted">
-                <div className="mailLogo">
-                  <Mail />
-                </div>
-                <div className="grow">
-                  <h2>
-                    {offline
-                      ? "Inbox refresh unavailable"
-                      : cloud.paused
-                        ? "Gmail updates paused"
-                        : cloud.checked
-                          ? "Gmail · " +
-                            s.jobs.filter((j) => j.mail && !j.archived).length +
-                            " tracked"
-                          : checking
-                            ? "Loading Gmail updates…"
-                            : "Gmail inbox"}
-                  </h2>
-                  <p>
-                    {offline
-                      ? "Showing saved data. Refresh to retry."
-                      : cloud.checked
-                        ? "Last mailbox check " +
-                          new Date(cloud.checked).toLocaleString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                            hour: "numeric",
-                            minute: "2-digit",
-                          }) +
-                          " · " +
-                          cloud.messages +
-                          " messages"
-                        : "Waiting for your first mailbox update."}
-                  </p>
-                </div>
-                <button
-                  className="control"
-                  disabled={checking || busy}
-                  onClick={() => open("Import from email")}
-                >
-                  <Upload />
-                  Import
-                </button>
-                <button
-                  title="Refresh all saved changes and Gmail results"
-                  className="primary"
-                  onClick={sync}
-                  disabled={checking || busy}
-                >
-                  <RefreshCw />
-                  {checking ? "Refreshing…" : "Refresh tracker"}
-                </button>
+        <PageBoundary key={page}>
+          <Suspense
+            fallback={
+              <div role="status" className="waitPane">
+                Opening {pages[page]}…
               </div>
+            }
+          >
+            {page === 0 ? (
+              <>
+                <StageSummary
+                  counts={tracker.stages}
+                  selected={filters.stage}
+                  choose={(stage) => {
+                    show(stage ? "Active" : "All");
+                    search("");
+                    filter({ ...defaultFilters, stage });
+                  }}
+                />
+                <section className="trackerArea" aria-label="Job tracker">
+                  {db.hosted ? (
+                    <div className="mailBar hosted" aria-busy={checking}>
+                      <div className="mailLogo">
+                        <Mail />
+                      </div>
+                      <div className="grow">
+                        <h2 role="status">
+                          {offline
+                            ? "Inbox refresh unavailable"
+                            : cloud.paused
+                              ? "Gmail updates paused"
+                              : cloud.checked
+                                ? "Gmail · " +
+                                  s.jobs.filter((j) => j.mail && !j.archived)
+                                    .length +
+                                  " tracked"
+                                : checking
+                                  ? "Loading Gmail updates…"
+                                  : "Gmail inbox"}
+                        </h2>
+                        <p>
+                          {offline
+                            ? "Showing saved data. Refresh to retry."
+                            : cloud.checked
+                              ? "Last mailbox check " +
+                                new Date(cloud.checked).toLocaleString(
+                                  undefined,
+                                  {
+                                    month: "short",
+                                    day: "numeric",
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                  },
+                                ) +
+                                " · " +
+                                cloud.messages +
+                                " messages"
+                              : "Waiting for your first mailbox update."}
+                        </p>
+                      </div>
+                      <button
+                        className="control"
+                        disabled={checking || busy}
+                        onClick={() => open("Import from email")}
+                      >
+                        <Upload />
+                        Import
+                      </button>
+                      <button
+                        title="Refresh all saved changes and Gmail results"
+                        className="control"
+                        onClick={sync}
+                        disabled={checking || busy}
+                      >
+                        <RefreshCw />
+                        {checking ? "Refreshing…" : "Refresh"}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {" "}
+                      <div
+                        className={"mailBar" + (!hasRealJobs ? " welcome" : "")}
+                      >
+                        <div className="mailLogo">
+                          <Mail />
+                        </div>
+                        <div className="grow">
+                          <h2>
+                            {hasRealJobs
+                              ? s.jobs.filter((j) => j.mail).length +
+                                " tracked from email"
+                              : "Start with applications you’ve already sent"}
+                          </h2>
+                          <p>
+                            {hasRealJobs
+                              ? "Open an application to see its email history."
+                              : s.gmailEnabled
+                                ? "Scan Gmail, check matches and choose what to track."
+                                : "Import your CareerOS inbox file or downloaded Gmail messages. Review matches before saving."}
+                          </p>
+                        </div>
+                        <button
+                          className="primary"
+                          onClick={() => open("Import from email")}
+                        >
+                          <Upload />
+                          Import from email
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  {!!s.jobs.length && (
+                    <>
+                      <label className="smallViews">
+                        <span>View</span>
+                        <select
+                          aria-label="Application view"
+                          value={tab}
+                          onChange={(e) => {
+                            show(e.target.value);
+                            filter(defaultFilters);
+                          }}
+                        >
+                          {views.map((v) => (
+                            <option key={v} value={v}>
+                              {v} ({tracker.counts[v]})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div
+                        className="mailTabs"
+                        role="group"
+                        aria-label="Application views"
+                      >
+                        {views.map((label) => (
+                          <button
+                            key={label}
+                            aria-pressed={tab === label}
+                            onClick={() => {
+                              show(label);
+                              filter(defaultFilters);
+                            }}
+                          >
+                            {label}
+                            <b>{tracker.counts[label]}</b>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {tab === "Requests" && (
+                    <p className="hint">
+                      These emails asked for a next step. Check each message for
+                      the deadline and whether you’ve already completed it.
+                    </p>
+                  )}
+                  {tab === "Review" && (
+                    <p className="hint">
+                      Check missing titles, similar receipts and submissions
+                      reported by an agent. Open the original emails before
+                      editing a record.
+                    </p>
+                  )}
+                  {s.jobs.length > 0 && (
+                    <>
+                      <div className="tools">
+                        <div className="search">
+                          <Search />
+                          <input
+                            type="search"
+                            placeholder="Search jobs or companies"
+                            aria-label="Search jobs or companies"
+                            value={query}
+                            onChange={(e) => search(e.target.value)}
+                          />
+                        </div>
+                        <button
+                          className={"control " + (count ? "selected" : "")}
+                          onClick={() => open("Filters")}
+                        >
+                          <SlidersHorizontal />
+                          Filters{count > 0 ? " (" + count + ")" : ""}
+                        </button>
+                        <label className="control selectWrap">
+                          <ArrowDownWideNarrow />
+                          <select
+                            aria-label="Sort by"
+                            value={sort}
+                            onChange={(e) => sortBy(e.target.value)}
+                          >
+                            {[
+                              "Last updated",
+                              "Date added",
+                              "Company",
+                              "Next reminder",
+                            ].map((x) => (
+                              <option key={x}>{x}</option>
+                            ))}
+                          </select>
+                          <ChevronDown />
+                        </label>
+                        <div className="spacer" />
+                        <span className="rowCount" aria-live="polite">
+                          {jobs.length} {jobs.length === 1 ? "job" : "jobs"}
+                        </span>
+                        <div className="toggle">
+                          {[Columns3, List].map((Ic, i) => (
+                            <button
+                              key={i}
+                              aria-label={i ? "List view" : "Board view"}
+                              aria-pressed={layout === (i ? "list" : "board")}
+                              title={i ? "List view" : "Board view"}
+                              onClick={() => switchLayout(i ? "list" : "board")}
+                            >
+                              <Ic aria-hidden="true" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {count > 0 && (
+                        <div className="filterTags">
+                          <span>
+                            {[
+                              filters.stage,
+                              filters.company,
+                              filters.mode,
+                              filters.hasTask ? "Has reminders" : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                          <button
+                            className="link"
+                            onClick={() => filter(defaultFilters)}
+                          >
+                            Clear filters <X />
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {!hasRealJobs &&
+                  tab === "All" &&
+                  !db.hosted &&
+                  !s.jobs.length ? null : !jobs.length ? (
+                    <div className="empty">
+                      <Inbox />
+                      <h2>
+                        {query || count
+                          ? "No matching jobs"
+                          : tab === "Active"
+                            ? "Save your first job"
+                            : tab === "All"
+                              ? "Add your first job"
+                              : "No jobs in " + tab}
+                      </h2>
+                      <p>
+                        {query || count
+                          ? "Try a different search or clear your filters."
+                          : "Add a role and set a reminder to keep your search moving."}
+                      </p>
+                      {query || count ? (
+                        <button className="control" onClick={resetFilters}>
+                          Clear filters
+                        </button>
+                      ) : (
+                        <button className="control" onClick={() => form()}>
+                          Add job
+                        </button>
+                      )}
+                    </div>
+                  ) : layout === "list" ? (
+                    list()
+                  ) : (
+                    <div className={"board " + (drop ? "dragging" : "")}>
+                      {stages.map((stage, i) => {
+                        const rows = jobs.filter((j) => j.stage === stage);
+                        if (
+                          !rows.length &&
+                          (stage === "Closed" ||
+                            (tab !== "All" && tab !== "Active") ||
+                            filters.stage)
+                        )
+                          return null;
+                        const Ic = stepIcons[i];
+                        return (
+                          <section
+                            key={stage}
+                            className={"column s" + i}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              let j = jobs.find((x) => x.id === drop);
+                              drag("");
+                              if (j) move(j, stage);
+                            }}
+                          >
+                            <div className="row coltitle">
+                              <span className="stageIcon">
+                                <Ic />
+                              </span>
+                              <b>{stage}</b>
+                              <span className="number">{rows.length}</span>
+                              <div className="spacer" />
+                              {tab !== "Archived" && (
+                                <button
+                                  aria-label={"Add to " + stage}
+                                  onClick={() =>
+                                    form({
+                                      ...blank(),
+                                      stage,
+                                      applied: i ? today() : "",
+                                    })
+                                  }
+                                >
+                                  <Plus />
+                                </button>
+                              )}
+                            </div>
+                            {rows.slice(0, limit).map(card)}
+                            {rows.length > limit && (
+                              <button
+                                className="control"
+                                onClick={() => more(limit + 40)}
+                              >
+                                Show more {stage.toLowerCase()} jobs
+                              </button>
+                            )}
+                            {tab !== "Archived" && (
+                              <button
+                                className="addHere"
+                                onClick={() =>
+                                  form({
+                                    ...blank(),
+                                    stage,
+                                    applied: i ? today() : "",
+                                  })
+                                }
+                              >
+                                <Plus />
+                                Add job
+                              </button>
+                            )}
+                          </section>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              </>
+            ) : page === 1 ? (
+              <>
+                <ReminderTools tasks={tasks} alerts={alerts} />
+                <div className="list">
+                  {tasks.length ? (
+                    tasks.map(taskRow)
+                  ) : (
+                    <div className="empty">
+                      <CalendarClock />
+                      <h2>No reminders yet</h2>
+                      <p>Set a follow-up for a saved or active job.</p>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : page === 6 ? (
+              <Discover
+                query={prefs}
+                change={setPrefs}
+                applied={s.jobs}
+                busy={busy}
+                offline={mode === "Offline"}
+                compare={(p, cv) => {
+                  go(2);
+                  chooseListing({ ...p, cv });
+                }}
+                save={(p) => {
+                  const { company, title, url, description, location, mode } =
+                    p;
+                  run(
+                    () =>
+                      db.saveJob({
+                        ...blank(),
+                        company,
+                        title,
+                        url,
+                        description,
+                        location,
+                        mode,
+                      }),
+                    "Saved to applications",
+                  );
+                }}
+              />
+            ) : page === 3 ? (
+              <Compare
+                state={s}
+                first={firstJob}
+                details={details}
+                mode={mode}
+                change={changeMode}
+                shared={!!profile?.community}
+              />
+            ) : page === 4 ? (
+              <Practice
+                jobs={s.jobs.filter((j) => !j.archived)}
+                initial={practiceId}
+                busy={busy}
+                save={(j) => run(() => db.saveJob(j), "Answers saved")}
+              />
+            ) : page === 5 ? (
+              <Summary state={s} details={details} follow={newTask} />
             ) : (
               <>
                 {" "}
-                <div className={"mailBar" + (!hasRealJobs ? " welcome" : "")}>
-                  <div className="mailLogo">
-                    <Mail />
-                  </div>
-                  <div className="grow">
-                    <h2>
-                      {hasRealJobs
-                        ? s.jobs.filter((j) => j.mail).length +
-                          " tracked from email"
-                        : "Start with applications you’ve already sent"}
-                    </h2>
-                    <p>
-                      {hasRealJobs
-                        ? "Open an application to see its email history."
-                        : s.gmailEnabled
-                          ? "Scan Gmail, check matches and choose what to track."
-                          : "Import your CareerOS inbox file or downloaded Gmail messages. Review matches before saving."}
-                    </p>
-                  </div>
-                  <button
-                    className="primary"
-                    onClick={() => open("Import from email")}
-                  >
-                    <Upload />
-                    Import from email
-                  </button>
+                <Match
+                  state={s}
+                  mode={mode}
+                  change={changeMode}
+                  posting={listing}
+                  forget={() => chooseListing(undefined)}
+                  shared={!!profile?.community}
+                />
+                <h2 className="libraryTitle">Saved PDFs</h2>
+                <div className="list">
+                  {s.docs.length ? (
+                    s.docs.map((d) => (
+                      <div className="entry" key={d.id}>
+                        <FileText />
+                        <div className="grow">
+                          <strong>{d.name}</strong>
+                          <span>
+                            {Math.ceil(d.size / 1024)} KB ·{" "}
+                            {displayDate(d.created)} ·{" "}
+                            {s.jobs.filter((j) => j.resume === d.id).length}{" "}
+                            attached
+                          </span>
+                        </div>
+                        <button
+                          aria-label="Download PDF"
+                          onClick={() =>
+                            run(() => db.getFile(d.id, d.name), "Downloaded")
+                          }
+                        >
+                          <Download />
+                        </button>
+                        <button
+                          aria-label="Delete PDF"
+                          onClick={() =>
+                            request(
+                              "Delete résumé",
+                              "Only unattached files may be removed.",
+                              () => db.remove("files", d.id),
+                            )
+                          }
+                        >
+                          <Trash2 />
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="empty">
+                      <FileText />
+                      <h2>No résumés yet</h2>
+                      <p>
+                        Upload a PDF up to 3 MB. Each upload creates a new
+                        version.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </>
             )}
-            {!!s.jobs.length && (
-              <div className="mailTabs">
-                {[
-                  ["All", s.jobs.filter((x) => !x.archived).length],
-                  ["Requests", s.jobs.filter(needsAction).length],
-                  [
-                    "Viewed",
-                    active.filter((j) => latest(j)?.kind === "Viewed").length,
-                  ],
-                  [
-                    "Closed",
-                    s.jobs.filter((x) => !x.archived && x.stage === "Closed")
-                      .length,
-                  ],
-                  [
-                    "Review",
-                    s.jobs.filter((x) => !x.archived && review(x)).length,
-                  ],
-                ].map(([label, n]) => (
-                  <button
-                    key={label}
-                    aria-pressed={tab === label}
-                    onClick={() => {
-                      show(String(label));
-                      resetFilters();
-                    }}
-                  >
-                    {label}
-                    <b>{n}</b>
-                  </button>
-                ))}
-              </div>
-            )}
-            {tab === "Requests" && (
-              <p className="hint">
-                These emails asked for a next step. Check each message for the
-                deadline and whether you’ve already completed it.
-              </p>
-            )}
-            {tab === "Review" && (
-              <p className="hint">
-                Check missing titles, similar receipts and submissions reported
-                by an agent. Open the original emails before editing a record.
-              </p>
-            )}
-            <div className="tools">
-              <div className="search">
-                <Search />
-                <input
-                  type="search"
-                  placeholder="Search jobs or companies"
-                  aria-label="Search jobs or companies"
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
-              </div>
-              <button
-                className={"control " + (count ? "selected" : "")}
-                onClick={() => open("Filters")}
-              >
-                <SlidersHorizontal />
-                Filters{count > 0 ? " (" + count + ")" : ""}
-              </button>
-              <label className="control selectWrap">
-                <ArrowDownWideNarrow />
-                <select
-                  aria-label="Sort by"
-                  value={sort}
-                  onChange={(e) => sortBy(e.target.value)}
-                >
-                  {[
-                    "Last updated",
-                    "Date added",
-                    "Company",
-                    "Next reminder",
-                  ].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                <ChevronDown />
-              </label>
-              <div className="spacer" />
-              <label className="selectWrap tab">
-                <select
-                  aria-label="Application status"
-                  value={tab}
-                  onChange={(e) => {
-                    show(e.target.value);
-                    filter(defaultFilters);
-                  }}
-                >
-                  {[
-                    "All",
-                    "Active",
-                    "Requests",
-                    "Viewed",
-                    "Closed",
-                    "Review",
-                    "Archived",
-                  ].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                <ChevronDown />
-              </label>
-              <div className="toggle">
-                {[Columns3, List].map((Ic, i) => (
-                  <button
-                    key={i}
-                    aria-label={i ? "List view" : "Board view"}
-                    aria-pressed={
-                      i
-                        ? layout === "list" || tab !== "Active"
-                        : layout === "board" && tab === "Active"
-                    }
-                    onClick={() => {
-                      switchLayout(i ? "list" : "board");
-                      if (!i) show("Active");
-                    }}
-                  >
-                    <Ic />
-                  </button>
-                ))}
-              </div>
-            </div>
-            {!hasRealJobs && tab === "All" ? null : !jobs.length ? (
-              <div className="empty">
-                <Inbox />
-                <h2>
-                  {query || count
-                    ? "No matching jobs"
-                    : tab === "Active"
-                      ? "Save your first job"
-                      : "No " + tab.toLowerCase() + " jobs"}
-                </h2>
-                <p>
-                  {query || count
-                    ? "Try a different search or clear your filters."
-                    : "Add a role and set a reminder to keep your search moving."}
-                </p>
-                {query || count ? (
-                  <button className="control" onClick={resetFilters}>
-                    Clear filters
-                  </button>
-                ) : (
-                  <button className="control" onClick={() => form()}>
-                    Add job
-                  </button>
-                )}
-              </div>
-            ) : layout === "list" || tab !== "Active" ? (
-              list()
-            ) : (
-              <div className={"board " + (drop ? "dragging" : "")}>
-                {stages.slice(0, 4).map((stage, i) => {
-                  const rows = jobs.filter((j) => j.stage === stage);
-                  const Ic = stepIcons[i];
-                  return (
-                    <section
-                      key={stage}
-                      className={"column s" + i}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        let j = jobs.find((x) => x.id === drop);
-                        drag("");
-                        if (j) move(j, stage);
-                      }}
-                    >
-                      <div className="row coltitle">
-                        <span className="stageIcon">
-                          <Ic />
-                        </span>
-                        <b>{stage}</b>
-                        <span className="number">{rows.length}</span>
-                        <div className="spacer" />
-                        <button
-                          aria-label={"Add to " + stage}
-                          onClick={() =>
-                            form({
-                              ...blank(),
-                              stage,
-                              applied: i ? today() : "",
-                            })
-                          }
-                        >
-                          <Plus />
-                        </button>
-                      </div>
-                      {rows.map(card)}
-                      <button
-                        className="addHere"
-                        onClick={() =>
-                          form({ ...blank(), stage, applied: i ? today() : "" })
-                        }
-                      >
-                        <Plus />
-                        Add job
-                      </button>
-                    </section>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        ) : page === 1 ? (
-          <>
-            <ReminderTools tasks={tasks} alerts={alerts} />
-            <div className="list">
-              {tasks.length ? (
-                tasks.map(taskRow)
-              ) : (
-                <div className="empty">
-                  <CalendarClock />
-                  <h2>No reminders yet</h2>
-                  <p>Set a follow-up for a saved or active job.</p>
-                </div>
-              )}
-            </div>
-          </>
-        ) : page === 6 ? (
-          <Discover
-            query={prefs}
-            change={setPrefs}
-            applied={s.jobs}
-            busy={busy}
-            offline={mode === "Offline"}
-            compare={(p, cv) => {
-              go(2);
-              chooseListing({ ...p, cv });
-            }}
-            save={(p) => {
-              const { company, title, url, description, location, mode } = p;
-              run(
-                () =>
-                  db.saveJob({
-                    ...blank(),
-                    company,
-                    title,
-                    url,
-                    description,
-                    location,
-                    mode,
-                  }),
-                "Saved to applications",
-              );
-            }}
-          />
-        ) : page === 3 ? (
-          <Compare jobs={s.jobs.filter((j) => !j.archived)} details={details} />
-        ) : page === 4 ? (
-          <Practice
-            jobs={s.jobs.filter((j) => !j.archived)}
-            initial={practiceId}
-            busy={busy}
-            save={(j) => run(() => db.saveJob(j), "Answers saved")}
-          />
-        ) : page === 5 ? (
-          <Summary state={s} details={details} follow={newTask} />
-        ) : (
-          <>
-            {" "}
-            <Match
-              state={s}
-              mode={mode}
-              change={changeMode}
-              posting={listing}
-              forget={() => chooseListing(undefined)}
-              shared={!!profile?.community}
-            />
-            <h2 className="libraryTitle">Saved PDFs</h2>
-            <div className="list">
-              {s.docs.length ? (
-                s.docs.map((d) => (
-                  <div className="entry" key={d.id}>
-                    <FileText />
-                    <div className="grow">
-                      <strong>{d.name}</strong>
-                      <span>
-                        {Math.ceil(d.size / 1024)} KB · {displayDate(d.created)}{" "}
-                        · {s.jobs.filter((j) => j.resume === d.id).length}{" "}
-                        attached
-                      </span>
-                    </div>
-                    <button
-                      aria-label="Download PDF"
-                      onClick={() =>
-                        run(() => db.getFile(d.id, d.name), "Downloaded")
-                      }
-                    >
-                      <Download />
-                    </button>
-                    <button
-                      aria-label="Delete PDF"
-                      onClick={() =>
-                        request(
-                          "Delete résumé",
-                          "Only unattached files may be removed.",
-                          () => db.remove("files", d.id),
-                        )
-                      }
-                    >
-                      <Trash2 />
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <div className="empty">
-                  <FileText />
-                  <h2>No résumés yet</h2>
-                  <p>
-                    Upload a PDF up to 3 MB. Each upload creates a new version.
-                  </p>
-                </div>
-              )}
-            </div>
-          </>
-        )}
+          </Suspense>
+        </PageBoundary>
       </main>
       {modal && (
         <Modal
           title={modal === "Settings" ? "Profile & settings" : modal}
           close={close}
         >
+          {modal.startsWith("How to use") && (
+            <PageGuide name={pages[page]} page={page} />
+          )}
           {modal === "Import from email" && (
             <ImportPanel
               s={s}
@@ -1432,7 +1549,7 @@ function App() {
                 Stage
                 <select
                   value={job.stage}
-                  disabled={busy}
+                  disabled={busy || job.archived}
                   onChange={(e) => move(job, e.target.value as Stage)}
                 >
                   {stages.map((x) => (
@@ -1524,6 +1641,17 @@ function App() {
               >
                 <Scale /> Compare résumé with this role
               </button>
+              {!job.archived && (
+                <button
+                  className="control"
+                  onClick={() => {
+                    go(3);
+                    setFirstJob(job.id);
+                  }}
+                >
+                  <BriefcaseBusiness /> Compare roles
+                </button>
+              )}
               <div className="sectionTitle">
                 <b>Submitted résumé</b>
               </div>
@@ -1631,6 +1759,20 @@ function App() {
           )}
           {modal === "Filters" && (
             <>
+              <label>
+                Current stage
+                <select
+                  value={filters.stage}
+                  onChange={(e) =>
+                    filter({ ...filters, stage: e.target.value })
+                  }
+                >
+                  <option value="">All stages</option>
+                  {stages.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
               <label>
                 Work mode
                 <select
@@ -1752,7 +1894,7 @@ function App() {
             ))}
           {modal === "More" && (
             <div className="stack">
-              {[1, 3, 5].map((i) => (
+              {morePages.map((i) => (
                 <button className="control" key={i} onClick={() => go(i)}>
                   {pages[i]}
                 </button>

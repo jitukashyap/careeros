@@ -4,10 +4,12 @@ let cache: Promise<Catalog> | undefined,
 export function feed(refresh = false) {
   if (refresh || !cache || Date.now() - ts > 3600000) {
     ts = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 34000);
     cache = fetch("/sync/discover", {
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(34000),
+      signal: controller.signal,
     })
       .then(async (r) => {
         if (!r.ok) throw Error();
@@ -19,7 +21,8 @@ export function feed(refresh = false) {
       .catch(() => {
         cache = undefined;
         throw Error("Job feeds unavailable. Retry or open a portal below.");
-      });
+      })
+      .finally(() => clearTimeout(timer));
   }
   return cache;
 }

@@ -2,6 +2,10 @@ import { readFile, writeFile, cp, mkdir, readdir, rm } from "node:fs/promises";
 const root = "dist";
 const html = await readFile(root + "/index.html", "utf8");
 const assets = {
+  "/select.svg": [
+    "image/svg+xml",
+    await readFile(root + "/select.svg", "utf8"),
+  ],
   "/careeros-offline.html": [
     "text/html; charset=utf-8",
     await readFile(root + "/careeros-offline.html", "utf8"),
@@ -46,3 +50,4 @@ await rm(root + "/assets", { recursive: true });
 await rm(root + "/index.html");
 
 await rm(root + "/careeros-offline.html");
+await rm(root + "/select.svg");

@@ -92,8 +92,14 @@ const marks: Record<string, React.ReactNode> = {
 };
 export function Brand({ name }: { name: string }) {
   return (
-    <div className="brand">
-      {marks[name] ? (
+    <div
+      className={
+        "brand tint" +
+        (Array.from(name).reduce((v, c) => v + c.charCodeAt(0), 0) % 6)
+      }
+      aria-hidden="true"
+    >
+      {Object.prototype.hasOwnProperty.call(marks, name) ? (
         <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden>
           {marks[name]}
         </svg>
@@ -106,8 +112,14 @@ export function Brand({ name }: { name: string }) {
 export function Logo() {
   return (
     <div className="logo">
-      <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
-        <rect width="34" height="34" rx="10" fill="#4c50dc" />
+      <svg
+        aria-hidden="true"
+        width="34"
+        height="34"
+        viewBox="0 0 34 34"
+        fill="none"
+      >
+        <rect width="34" height="34" rx="10" fill="#635bf2" />
         <path d="M7 13L17 7 27 13 17 19Z" fill="white" />
         <path
           d="M7 18L17 24 27 18M7 23L17 29 27 23"

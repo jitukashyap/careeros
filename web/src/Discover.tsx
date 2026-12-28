@@ -1,21 +1,12 @@
-import { useEffect, useState, useMemo } from "react";
+import { defaultSearch, type Search } from "./preferences";
+import { useDeferredValue, useEffect, useState, useMemo } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { fit } from "./fit";
 import { hosted } from "./store";
 import { feed } from "./rolesFeed";
 import { requirements, pdfText } from "./coverage";
-import { rank, type Posting, type Catalog, defaultInterest } from "./jobs";
+import { rank, type Posting, type Catalog } from "./jobs";
 import type { Job } from "./model";
-export const defaultSearch = {
-  roles: "",
-  city: "",
-  skills: defaultInterest,
-  source: "",
-  years: 3,
-  hideStretch: false,
-  hideTracked: true,
-};
-type Search = typeof defaultSearch;
 export function Discover({
   applied,
   compare,
@@ -58,41 +49,39 @@ export function Discover({
     change({ ...query, ...fields });
     more(12);
   }
-  const ranked = useMemo(
-    () =>
-      rank(
-        catalog.jobs,
-        applied,
-        [
-          ...new Set(
-            skills
-              .split(",")
-              .map((x) => x.trim())
-              .filter(Boolean),
-          ),
-        ].slice(0, 50),
-        roles,
-        city,
-        source,
-        years,
-        cv?.text,
-      ).filter(
-        (x) =>
-          (!query.hideStretch || !x.stretch) &&
-          (!query.hideTracked || !x.tracked),
-      ),
-    [catalog, applied, query, cv],
-  );
+  const deferred = useDeferredValue(query);
+  const ranked = useMemo(() => {
+    const { roles, city, skills, source, years } = deferred;
+    return rank(
+      catalog.jobs,
+      applied,
+      [
+        ...new Set(
+          skills
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean),
+        ),
+      ].slice(0, 50),
+      roles,
+      city,
+      source,
+      years,
+      cv?.text,
+    ).filter(
+      (x) =>
+        (!deferred.hideStretch || !x.stretch) &&
+        (!deferred.hideTracked || !x.tracked),
+    );
+  }, [catalog, applied, deferred, cv]);
   const visible = useMemo(
     () =>
-      ranked
-        .slice(0, limit)
-        .map((row) => ({
-          ...row,
-          report: cv
-            ? fit(cv.text, row.p.title + "\n" + row.p.description)
-            : undefined,
-        })),
+      ranked.slice(0, limit).map((row) => ({
+        ...row,
+        report: cv
+          ? fit(cv.text, row.p.title + "\n" + row.p.description)
+          : undefined,
+      })),
     [ranked, limit, cv],
   );
   const words = encodeURIComponent(roles.split(",")[0] || "Software Engineer"),
@@ -108,7 +97,7 @@ export function Discover({
       </section>
     );
   return (
-    <section className="lab">
+    <section className="lab discovery">
       <div className="pane">
         <div className="eyebrow">Role preferences</div>
         <div className="split">
@@ -286,11 +275,13 @@ export function Discover({
             rel="noreferrer"
             href={url}
           >
-            {name} ↗
+            {name} <ExternalLink aria-hidden="true" />
           </a>
         ))}
       </div>
-      <h2>{ranked.length} roles</h2>
+      <h2 aria-live="polite" aria-busy={query !== deferred || loading}>
+        {loading ? "Checking roles…" : ranked.length + " roles"}
+      </h2>
       {!ranked.length && !loading && (
         <p>
           {hosted

@@ -2,7 +2,32 @@ import { useState } from "react";
 import { hosted } from "./store";
 import { market } from "./jobs";
 import { feed } from "./rolesFeed";
+import { Guide } from "./guide";
+import { Plan } from "./Plan";
+import { checklist, summaryFor } from "./plan";
 import type { Fit } from "./fit";
+const guides = {
+  Basic: [
+    "Choose a job description and résumé, or compare roles with a single résumé. Run Compare to check the evidence locally.",
+    "Open Free on-device AI plan in the report. Read the skill labels and correct mistakes. No key is needed.",
+    "Select Generate free plan. Approve a model download only if you have space. If unsupported, copy the prompt and paste it into your preferred chat yourself.",
+  ],
+  Community: [
+    "On the private site, run a comparison with the skills you want to research.",
+    "Choose Check public job trends. CareerOS checks cached public postings for skills in common. Your résumé stays on this device.",
+    "Review the sample size before prioritizing a skill. If shared AI is enabled, edit the summary and send it for a free plan. Otherwise use Basic for a plan.",
+  ],
+  Personal: [
+    "Use the private site and create a personal OpenRouter API key at openrouter.ai/keys. Keep it private.",
+    "Compare your documents. Review the proposed summary and remove anything private. Enter your key in the password field only.",
+    "Select Send summary for free plan. CareerOS forwards the key for this request and clears the field. If free capacity runs out, retry later or switch to Basic.",
+  ],
+  Offline: [
+    "Download the offline checker while connected. Open the saved HTML file in your browser after disconnecting.",
+    "Paste the job description, correct the comma-separated skills and paste résumé text. Select Compare résumé, then Clear text when finished.",
+    "For PDFs, use the open CareerOS tab with a local file. Only an already installed model can generate a plan here. The standalone checker is text-only. Other workspace features can still sync while online.",
+  ],
+};
 export const modes = ["Basic", "Community", "Personal", "Offline"] as const;
 export type Mode = (typeof modes)[number];
 export function initialMode() {
@@ -32,16 +57,27 @@ export function Modes({
       </div>
       <p>
         {mode === "Basic"
-          ? "Compare text and PDFs on this device. No AI key needed."
+          ? "Free local comparison and an optional on-device AI plan. No key needed."
           : mode === "Community"
             ? "Compare skills with public openings. Your résumé stays on this device."
             : mode === "Personal"
               ? "Optional OpenRouter review with your own key. You approve the text first."
               : "Use pasted text or local PDFs. For a fully disconnected text check, download the tool and open it in your browser."}
       </p>
+      <Guide title={"How to use " + mode} steps={guides[mode]} />
+      {mode === "Personal" && (
+        <a
+          className="plainLink"
+          href="https://openrouter.ai/keys"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Manage OpenRouter keys
+        </a>
+      )}
       {mode === "Offline" && (
         <a className="plainLink" href="/careeros-offline.html" download>
-          Download offline checker ↓
+          Download offline checker
         </a>
       )}
     </div>
@@ -49,41 +85,34 @@ export function Modes({
 }
 export function Review({
   mode,
-  r,
   shared,
+  r,
+  overview,
+  reports,
+  focusIndex,
+  terms,
 }: {
   mode: Mode;
-  r: Fit;
   shared: boolean;
+  r?: Fit;
+  overview?: string;
+  reports?: Fit[];
+  focusIndex?: number;
+  terms?: string[];
 }) {
-  const [key, enter] = useState(""),
-    [note, tell] = useState(""),
-    [ai, say] = useState(""),
+  const [note, tell] = useState(""),
     [busy, wait] = useState(false);
-  const [summary, edit] = useState(
-    r.focus +
-      " résumé\n" +
-      r.rows
-        .map(
-          (x) =>
-            x.level +
-            " · " +
-            x.term +
-            " · " +
-            (x.quality === 1
-              ? "demonstrated"
-              : x.quality
-                ? "mentioned"
-                : "missing evidence"),
-        )
-        .join("\n"),
+  const initial = overview ?? summaryFor(r!);
+  const [choice, pick] = useState(
+    focusIndex ?? reports?.findIndex((x) => x.rows.length) ?? 0,
   );
+  const steps = checklist(r ?? reports![choice]);
   async function benchmark() {
     wait(true);
     try {
       const sample = market(
         (await feed()).jobs,
-        r.rows.map((x) => x.term),
+        terms ?? r!.rows.map((x) => x.term),
       );
       tell(
         sample.count
@@ -104,64 +133,42 @@ export function Review({
       wait(false);
     }
   }
-  async function coach() {
-    wait(true);
-    say("");
-    try {
-      if (mode === "Offline") {
-        const model = (window as any).LanguageModel;
-        if (!model || (await model.availability()) !== "available") {
-          say(
-            "No installed browser model available. Your local report works without it.",
-          );
-          return;
-        }
-        const session = await model.create();
-        try {
-          say(
-            await session.prompt(
-              "Suggest three résumé edits based on these labels. Never invent experience.\n" +
-                summary,
-            ),
-          );
-        } finally {
-          session.destroy();
-        }
-        return;
-      }
-      const response = await fetch("/sync/review", {
-        method: "POST",
-        redirect: "error",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CareerOS-Review": "1",
-        },
-        body: JSON.stringify({ mode, summary, key }),
-      });
-      if (!response.ok) {
-        say(
-          response.status === 429
-            ? "Free limit reached. Try later."
-            : response.status === 401
-              ? "Check your OpenRouter key."
-              : "Free review unavailable. No paid model was requested.",
-        );
-        return;
-      }
-      say((await response.json()).answer);
-    } catch {
-      say("Review unavailable. Your local report is still available.");
-    } finally {
-      enter("");
-      wait(false);
-    }
-  }
-  if (mode === "Basic") return null;
+
+  const available =
+    mode === "Basic" ||
+    mode === "Offline" ||
+    (hosted && (mode === "Personal" || shared));
   return (
     <div className="reviewBox">
-      <h3>{mode} review</h3>
+      {(mode === "Basic" || mode === "Offline") && steps.length > 0 && (
+        <div className="checkPlan">
+          <h3>Next steps · rule-based</h3>
+          {reports && (
+            <label>
+              Plan for
+              <select
+                value={choice}
+                onChange={(e) => pick(Number(e.target.value))}
+              >
+                {reports.map((item, i) => (
+                  <option key={i} value={i} disabled={!item.rows.length}>
+                    Role {"ABCDE"[i]} ·{" "}
+                    {item.rows.length ? item.focus : "Unscored"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <ol>
+            {steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </div>
+      )}
       {mode === "Community" && (
         <>
+          <h3>Community benchmark</h3>
           <button
             className="control"
             disabled={busy || !hosted}
@@ -169,60 +176,25 @@ export function Review({
           >
             Check public job trends
           </button>
-          <p>{note}</p>
+          <p role="status">{busy ? "Checking listings…" : note}</p>
           {!shared && (
             <p>
-              Shared AI is not connected. Public job trends use no AI credits.
+              Shared AI is disconnected. Switch to Basic for a free on-device
+              plan.
             </p>
           )}
         </>
       )}
-      {(mode === "Offline" || (hosted && (mode === "Personal" || shared))) && (
-        <>
+      {available ? (
+        <Plan key={mode + initial} initial={initial} mode={mode} />
+      ) : (
+        !hosted && (
           <p>
-            {mode === "Offline"
-              ? "Optional extra suggestions use an installed browser model."
-              : "Only the edited summary below goes through CareerOS to OpenRouter and a free model provider. Remove personal details. Free capacity varies."}
+            Online reviews are available on the private site. Choose Basic for a
+            local plan.
           </p>
-          <label>
-            Review summary
-            <textarea
-              rows={5}
-              value={summary}
-              maxLength={9000}
-              onChange={(e) => edit(e.target.value)}
-            />
-          </label>
-          {mode === "Personal" && (
-            <label>
-              OpenRouter key · forwarded once through the private server, then
-              cleared
-              <input
-                type="password"
-                autoComplete="off"
-                value={key}
-                onChange={(e) => enter(e.target.value)}
-                placeholder="sk-or-…"
-              />
-            </label>
-          )}
-          <button
-            className="control"
-            disabled={busy || !summary.trim() || (mode === "Personal" && !key)}
-            onClick={coach}
-          >
-            {mode === "Offline"
-              ? "Try on-device AI"
-              : "Send summary for free review"}
-          </button>
-        </>
+        )
       )}
-      {!hosted && mode !== "Offline" && (
-        <p>Online reviews are available on the private site.</p>
-      )}
-      <div role="status" className="preline">
-        {busy ? "Checking…" : ai}
-      </div>
     </div>
   );
 }

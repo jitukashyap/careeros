@@ -1,4 +1,3 @@
-import PostalMime from "postal-mime";
 import {
   blank,
   stages,
@@ -108,23 +107,30 @@ export function parseInbox(raw: string): Candidate[] {
 }
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 const signal = (e: Evidence) => /invited|requested|reminder/i.test(e.kind);
-export const needsAction = (j: Job) =>
-  !evidence(j)[0]?.handled &&
-  !j.archived &&
-  j.stage !== "Closed" &&
-  signal(
-    evidence(j).find((e) => e.kind !== "Similar receipt") ??
-      ({ kind: "" } as Evidence),
-  );
-export const review = (j: Job) =>
-  !evidence(j)[0]?.handled &&
-  (j.suggested !== undefined ||
-    !!j.uncertain ||
-    j.title === "Role unspecified" ||
-    j.company === "Company unspecified" ||
-    evidence(j).some((e) =>
-      /check role|similar receipt|agent reported/i.test(e.kind),
-    ));
+export function mailFlags(j: Job, events = evidence(j)) {
+  const unhandled = !events[0]?.handled;
+  return {
+    request:
+      unhandled &&
+      !j.archived &&
+      j.stage !== "Closed" &&
+      signal(
+        events.find((e) => e.kind !== "Similar receipt") ??
+          ({ kind: "" } as Evidence),
+      ),
+    review:
+      unhandled &&
+      (j.suggested !== undefined ||
+        !!j.uncertain ||
+        j.title === "Role unspecified" ||
+        j.company === "Company unspecified" ||
+        events.some((e) =>
+          /check role|similar receipt|agent reported/i.test(e.kind),
+        )),
+  };
+}
+export const needsAction = (j: Job) => mailFlags(j).request;
+export const review = (j: Job) => mailFlags(j).review;
 export const latest = (j: Job) => evidence(j)[0];
 export function plan(rows: Candidate[], existing: Job[]): Choice[] {
   const result: Choice[] = [];
@@ -355,7 +361,7 @@ export async function readFiles(files: File[]) {
   for (const file of files) {
     if (/\.eml$/i.test(file.name)) {
       const bytes = await file.arrayBuffer(),
-        mail = await PostalMime.parse(bytes);
+        mail = await (await import("postal-mime")).default.parse(bytes);
       const hash = await crypto.subtle.digest(
         "SHA-256",
         mail.messageId ? new TextEncoder().encode(mail.messageId) : bytes,

@@ -233,3 +233,20 @@ test("Free coaching requires explicit request, correct origin and a key. No paid
   assert.equal((await call("review", headers, input)).status, 200);
   assert.equal(stub.mock.callCount(), 1);
 });
+test("Only fingerprinted static files are cacheable, workspace responses stay private", async () => {
+  const app = handler({
+    "/assets/main-Ab1c_3-d.js": ["application/javascript", "export default {}"],
+    "/": ["text/html", "hello"],
+  });
+  for (const path of ["/", "/sync/profile", "/assets/main-Ab1c_3-d.js"]) {
+    const res = await app.fetch(new Request("https://example.org" + path), {
+      TRACKER_OWNER: "test@example.org",
+    });
+    assert.equal(
+      res.headers.get("Cache-Control"),
+      path.startsWith("/assets/")
+        ? "private, max-age=31536000, immutable"
+        : "private, no-store",
+    );
+  }
+});

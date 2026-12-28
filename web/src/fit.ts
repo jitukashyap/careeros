@@ -6,11 +6,12 @@ const optional =
 const mandatory =
   /required|requirements|minimum|must.have|must\b|essential|mandatory|basic qualifications/i;
 const negative =
-  /\b(no (?:prior )?experience (?:in|with)|not familiar with|haven.t used|never used|currently learning|(?<!machine )(?<!deep )(?<!reinforcement )learning|planned to learn)\b/i;
+  /\b(no (?:prior )?experience (?:in|with)|not familiar with|haven.t used|never used|currently learning|learning|planned to learn)\b/i;
 const strip = (s: string) => s.trim().replace(/^[•*\-]+\s*/, "");
 export const jobLines = (s: string) =>
   s
-    .split(/\n|[•;]|(?<=[.!?])\s+/)
+    .replace(/([.!?])\s+/g, "$1\n")
+    .split(/\n|[•;]/)
     .map(strip)
     .filter(Boolean);
 export function classify(text: string) {
@@ -54,7 +55,11 @@ export function fit(cv: string, jd: string, terms = requirements(jd)) {
         .filter((l) => hasTerm(l.line, term))
         .sort((a, b) => weight(b.level) - weight(a.level))[0];
       const evidence = bullets.filter(
-        (l) => hasTerm(l, term) && !negative.test(l),
+        (l) =>
+          hasTerm(l, term) &&
+          !negative.test(
+            l.replace(/\b(?:machine|deep|reinforcement) learning\b/gi, ""),
+          ),
       );
       const strong = evidence.find(
         (l) =>

@@ -7,11 +7,17 @@ export type Snapshot = {
   state: MailStore | null;
   modified: string | null;
 };
+export function timeoutSignal(ms: number) {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
 export async function request(path: string, init: RequestInit = {}) {
   const r = await fetch("/sync/" + path, {
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(35000),
+    signal: timeoutSignal(35000),
     ...init,
   });
   if (!r.ok)
