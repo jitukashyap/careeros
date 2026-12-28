@@ -1,5 +1,9 @@
 import { useAlerts, ReminderTools } from "./Alerts";
 import { saveCalendar } from "./calendar";
+import { Modes, initialMode, type Mode } from "./Modes";
+import { Discover, defaultSearch } from "./Discover";
+import type { Posting } from "./jobs";
+import { Compass } from "lucide-react";
 import { Match } from "./Match";
 import React, { useEffect, useState, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -44,6 +48,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+import "./studio.css";
 import {
   blank,
   stages,
@@ -70,6 +75,7 @@ const pages = [
   "Compare",
   "Practice",
   "Insights",
+  "Discover",
 ];
 const icons = [
   LayoutGrid,
@@ -78,6 +84,7 @@ const icons = [
   Scale,
   MessageCircleQuestion,
   ChartNoAxesColumn,
+  Compass,
 ];
 const stepIcons = [Bookmark, Send, MessagesSquare, Trophy, Archive];
 const displayDate = (t: string) =>
@@ -145,6 +152,27 @@ function Modal({
 }
 const defaultFilters = { mode: "", company: "", stage: "", hasTask: false };
 function App() {
+  const [profile, setProfile] = useState<{
+      name: string;
+      email: string;
+      community: boolean;
+    }>(),
+    [mode, switchMode] = useState(initialMode),
+    [listing, chooseListing] = useState<Posting>(),
+    [prefs, setPrefs] = useState(defaultSearch);
+  function changeMode(m: Mode) {
+    switchMode(m);
+    try {
+      localStorage.setItem("career-review", m);
+    } catch {}
+  }
+  useEffect(() => {
+    if (db.hosted)
+      fetch("/sync/profile", { cache: "no-store", redirect: "error" })
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then(setProfile)
+        .catch(() => {});
+  }, []);
   const [state, set] = useState<State | null>(),
     [error, err] = useState(""),
     [toast, notify] = useState(""),
@@ -268,6 +296,8 @@ function App() {
   function go(i: number) {
     close();
     nav(i);
+    chooseListing(undefined);
+    window.scrollTo(0, 0);
     practiceRole("");
     search("");
     filter(defaultFilters);
@@ -312,6 +342,7 @@ function App() {
       </div>
     );
   const s = state;
+  const displayName = profile?.name || (db.hosted ? "My profile" : s.name);
   const hasRealJobs = s.jobs.some((j) => !j.archived);
   const active = s.jobs.filter((j) => !j.archived && j.stage !== "Closed");
   const tasks = s.tasks
@@ -675,24 +706,44 @@ function App() {
         <div className="frame top">
           <Logo />
           <nav>
-            {pages.map((p, i) => {
+            {[0, 6, 2, 4, 1, 3, 5].map((i) => {
+              const p = pages[i];
               const Icon = icons[i];
               return (
                 <button
                   key={p}
-                  className={i === page ? "current" : ""}
+                  className={
+                    (i === page ? "current " : "") +
+                    ([1, 3, 5].includes(i) ? "compactHide" : "")
+                  }
                   onClick={() => go(i)}
                 >
                   <Icon />
-                  {p}
+                  {i === 0 ? (
+                    <>
+                      <span className="longLabel">{p}</span>
+                      <span className="shortLabel">Tracker</span>
+                    </>
+                  ) : (
+                    p
+                  )}
                 </button>
               );
             })}
+            <button
+              className={
+                "moreNav " + ([1, 3, 5].includes(page) ? "current" : "")
+              }
+              onClick={() => open("More")}
+            >
+              <Ellipsis />
+              More
+            </button>
           </nav>
           <div className="spacer" />
           {db.demo && (
             <button className="preview" onClick={() => open("Settings")}>
-              {db.hosted ? "Private workspace" : "On this device"}
+              {db.hosted ? displayName : "On this device"}
             </button>
           )}
           <button
@@ -704,11 +755,12 @@ function App() {
             {due.length > 0 && <i />}
           </button>
           <button
-            aria-label="Settings"
+            aria-label="Profile and settings"
+            title={displayName}
             className="avatar"
             onClick={() => open("Settings")}
           >
-            {s.name
+            {displayName
               .split(" ")
               .map((n) => n[0])
               .slice(0, 2)
@@ -723,16 +775,18 @@ function App() {
             <h1>{pages[page]}</h1>
             <p>
               {page === 0
-                ? "Track applications and updates from your inbox."
+                ? "Track your applications and follow up on inbox updates."
                 : page === 1
                   ? "Manage follow-ups and deadlines in your local time."
                   : page === 2
-                    ? "Keep a separate copy of each résumé you use."
+                    ? "Compare your versions with a job description and find missing evidence."
                     : page === 3
                       ? "Compare requirements, compensation and next steps side by side."
                       : page === 4
                         ? "Rehearse for a role, review your answers and record interview rounds."
-                        : "See your progress and find applications that may need a follow-up."}
+                        : page === 6
+                          ? "Find engineering jobs across employer boards and job portals."
+                          : "See your progress and find applications that may need a follow-up."}
             </p>
           </div>
           {newButton}
@@ -1054,6 +1108,34 @@ function App() {
               )}
             </div>
           </>
+        ) : page === 6 ? (
+          <Discover
+            query={prefs}
+            change={setPrefs}
+            applied={s.jobs}
+            busy={busy}
+            offline={mode === "Offline"}
+            compare={(p) => {
+              go(2);
+              chooseListing(p);
+            }}
+            save={(p) => {
+              const { company, title, url, description, location, mode } = p;
+              run(
+                () =>
+                  db.saveJob({
+                    ...blank(),
+                    company,
+                    title,
+                    url,
+                    description,
+                    location,
+                    mode,
+                  }),
+                "Saved to applications",
+              );
+            }}
+          />
         ) : page === 3 ? (
           <Compare jobs={s.jobs.filter((j) => !j.archived)} details={details} />
         ) : page === 4 ? (
@@ -1068,7 +1150,13 @@ function App() {
         ) : (
           <>
             {" "}
-            <Match state={s} />
+            <Match
+              state={s}
+              mode={mode}
+              change={changeMode}
+              posting={listing}
+              shared={!!profile?.community}
+            />
             <h2 className="libraryTitle">Saved PDFs</h2>
             <div className="list">
               {s.docs.length ? (
@@ -1119,7 +1207,10 @@ function App() {
         )}
       </main>
       {modal && (
-        <Modal title={modal} close={close}>
+        <Modal
+          title={modal === "Settings" ? "Profile & settings" : modal}
+          close={close}
+        >
           {modal === "Import from email" && (
             <ImportPanel
               s={s}
@@ -1637,9 +1728,47 @@ function App() {
                 </button>
               </>
             ))}
+          {modal === "More" && (
+            <div className="stack">
+              {[1, 3, 5].map((i) => (
+                <button className="control" key={i} onClick={() => go(i)}>
+                  {pages[i]}
+                </button>
+              ))}
+              <button className="control" onClick={() => open("Settings")}>
+                Profile &amp; settings
+              </button>
+            </div>
+          )}
           {modal === "Settings" && (
             <div className="stack">
-              <h3>{s.name}</h3>
+              <div className="identity">
+                <div className="eyebrow">
+                  {db.hosted ? "Private account" : "Account"}
+                </div>
+                <h2>{displayName}</h2>
+                {profile ? (
+                  <>
+                    <p>{profile.email}</p>
+                    <strong>
+                      Gmail ·{" "}
+                      {cloud.paused
+                        ? "Paused"
+                        : cloud.checked
+                          ? "Connected"
+                          : "Awaiting sync"}
+                    </strong>
+                  </>
+                ) : db.hosted ? (
+                  <p>Account details unavailable. Refresh to retry.</p>
+                ) : null}
+              </div>
+              <h3>Review mode</h3>
+              <Modes mode={mode} change={changeMode} />
+              <p>
+                This setting applies to résumé analysis and discovery on this
+                device. The private tracker still syncs separately.
+              </p>
               {!db.demo && s.gmailEnabled && (
                 <section className="stack">
                   <h3>Gmail access</h3>

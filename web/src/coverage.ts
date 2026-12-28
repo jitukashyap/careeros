@@ -1,5 +1,35 @@
 const concepts = [
-  "Java",
+  "Java|Core Java",
+  "Concurrency|multithreading|concurrent programming",
+  "Data modeling|data modelling|database design",
+  "API design|design APIs|designing REST APIs",
+  "Idempotency|idempotent",
+  "Retries|retry logic|retry policies",
+  "Performance tuning|performance optimization|latency optimization",
+  "High availability|fault tolerance|fault-tolerant",
+  "Event-driven architecture|event driven|event-driven",
+  "Object-oriented programming|OOP|OOPs",
+  "JVM",
+  "Maven",
+  "Gradle",
+  "LLM evaluation|LLM evals|model evaluation",
+  "LangGraph",
+  "Bedrock|Amazon Bedrock",
+  "Airflow",
+  "Spark",
+  "Pandas",
+  "LLM orchestration",
+  "Vector databases|vector DB",
+  "Code review|code reviews",
+  "Test automation|automated testing",
+  "Cross-functional collaboration|cross-functional teams",
+  "Customer discovery",
+  "Data pipelines",
+  "Selenium",
+  "Playwright",
+  "Technical design",
+  "Architecture",
+  "Debugging|troubleshooting",
   "JavaScript|JS",
   "TypeScript|TS",
   "Python",
@@ -106,7 +136,7 @@ const concepts = [
   "Prompt engineering",
 ].map((x) => x.split("|"));
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-function includes(text: string, keys: string[]) {
+export function includes(text: string, keys: string[]) {
   return keys.some((key) => {
     if (key === "Go")
       return /\bGolang\b|\bGo(?=\s*(?:[,/)]|developer|engineer|programming|language|$))/m.test(
@@ -119,6 +149,12 @@ function includes(text: string, keys: string[]) {
       "iu",
     ).test(text);
   });
+}
+export function hasTerm(text: string, term: string) {
+  const keys = concepts.find((ks) =>
+    ks.some((k) => k.toLowerCase() === term.toLowerCase()),
+  ) ?? [term];
+  return includes(text, keys);
 }
 export function requirements(text: string) {
   return concepts

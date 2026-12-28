@@ -7,6 +7,7 @@ function fixture() {
   const d = new DatabaseSync(":memory:");
   d.exec(fs.readFileSync("drizzle/0000_inbox.sql", "utf8"));
   d.exec(fs.readFileSync("drizzle/0001_workspace.sql", "utf8"));
+  d.exec(fs.readFileSync("drizzle/0002_discovery.sql", "utf8"));
   const db = {
     prepare(sql) {
       const q = d.prepare(sql);
@@ -130,4 +131,105 @@ test("origin, pause, resume, bad batches and erasure", async () => {
       .messages,
     0,
   );
+});
+test("Profile and public job inventory require owner identity", async () => {
+  const call = fixture();
+  assert.equal((await call("profile", {})).status, 403);
+  assert.equal((await call("discover", {})).status, 403);
+  const res = await call("profile", {
+    ...owner,
+    "oai-authenticated-user-full-name": "Test Owner",
+  });
+  assert.deepEqual(await res.json(), {
+    name: "Test Owner",
+    email: "user@example.org",
+    community: false,
+  });
+});
+test("Only allowlisted portals enter discovery. Cache serves the second scan", async (t) => {
+  const call = fixture();
+  const row = {
+    company: "Sample",
+    title: "Java developer",
+    url: "https://www.asaitech.in/jobs/a",
+    posted: "2026-12-03",
+  };
+  assert.equal(
+    (
+      await call("ingest", write, {
+        action: "catalog",
+        rows: [{ ...row, url: "https://www.asaitech.in.example.org/a" }],
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await call("ingest", write, { action: "catalog", rows: [row] })).status,
+    200,
+  );
+  const stub = t.mock.method(globalThis, "fetch", async (address) => {
+    assert.ok(!address.includes("example.org"));
+    return Response.json(
+      address.includes("lever.co")
+        ? [
+            {
+              text: "Software Engineer",
+              categories: { location: "Bengaluru" },
+              hostedUrl: "https://jobs.lever.co/test/job",
+              description: "<p>Java</p>",
+            },
+          ]
+        : { jobs: [] },
+    );
+  });
+  const data = await (await call("discover", owner)).json();
+  assert.equal(data.jobs[0].description, "Java");
+  assert.equal(data.jobs.at(-1).source, "ASAI");
+  const n = stub.mock.callCount();
+  assert.ok(n > 2);
+  assert.equal(
+    (await (await call("discover", owner)).json()).feeds[0].status,
+    "cached",
+  );
+  assert.equal(stub.mock.callCount(), n);
+});
+test("Free coaching requires explicit request, correct origin and a key. No paid routing", async (t) => {
+  const call = fixture(),
+    headers = {
+      ...owner,
+      Origin: "https://example.org",
+      "X-CareerOS-Review": "1",
+      "Content-Type": "application/json",
+    };
+  const stub = t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    const body = JSON.parse(init.body);
+    assert.equal(body.model, "openrouter/free");
+    assert.equal(body.provider.data_collection, "deny");
+    assert.equal(body.messages[1].content, "Java missing");
+    assert.ok(!init.body.includes("example.org"));
+    return Response.json({ choices: [{ message: { content: "Test" } }] });
+  });
+  const input = {
+    mode: "Personal",
+    key: "sk-or-" + "x".repeat(20),
+    summary: "Java missing",
+  };
+  for (const mode of ["Offline", "Basic", "Community"])
+    assert.ok(
+      (await call("review", headers, { ...input, mode })).status >= 400,
+    );
+  assert.equal(
+    (
+      await call(
+        "review",
+        { ...headers, Origin: "https://another.example.org" },
+        input,
+      )
+    ).status,
+    403,
+  );
+  assert.equal(stub.mock.callCount(), 0);
+  assert.equal((await call("review", headers, input)).status, 200);
+  assert.equal(stub.mock.callCount(), 1);
 });

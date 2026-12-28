@@ -1,235 +1,394 @@
-import { useState } from "react";
-import { FileSearch, Download } from "lucide-react";
-import { requirements, compareText, extractHighlights, pdfText } from "./coverage";
+import { useState, useRef } from "react";
+import { Download, FileText } from "lucide-react";
+import { requirements, pdfText } from "./coverage";
+import { fit, comparisonText, suggestion, type Fit } from "./fit";
+import { Modes, Review, type Mode } from "./Modes";
 import { fileData } from "./store";
 import type { State } from "./model";
-
-function save(text: string) {
+import type { Posting } from "./jobs";
+function save(text: string, file: string) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
     new Blob([text], { type: "text/plain;charset=utf-8" }),
   );
-  link.download = "CareerOS-highlights.txt";
+  link.download = "CareerOS-" + file + ".txt";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 20000);
 }
-export function Match({ state }: { state: State }) {
-  const [cv, setCV] = useState(""),
-    [description, setJD] = useState(""),
-    [terms, setTerms] = useState(""),
-    [job, setJob] = useState(""),
-    [working, setWorking] = useState(false),
-    [message, report] = useState(""),
-    [draft, revise] = useState("");
-  const [analysis, show] = useState<ReturnType<typeof compareText>>();
-  function clear() {
-    show(undefined);
+type Variant = { name: string; text: string };
+type Analysis = { name: string; result: Fit };
+export function Match({
+  state,
+  mode,
+  change,
+  posting,
+  shared,
+}: {
+  state: State;
+  mode: Mode;
+  change: (m: Mode) => void;
+  posting?: Posting;
+  shared: boolean;
+}) {
+  const initial = posting
+    ? [posting.title, posting.description].join("\n")
+    : "";
+  const [description, jd] = useState(initial),
+    [terms, setTerms] = useState(requirements(initial).join(", ")),
+    [cv, write] = useState(""),
+    [files, load] = useState<Variant[]>([]),
+    [working, wait] = useState(false),
+    [msg, note] = useState(""),
+    [job, pick] = useState(""),
+    [reports, show] = useState<Analysis[]>([]),
+    [active, select] = useState(0),
+    [draft, revise] = useState(""),
+    [source, label] = useState(
+      posting ? posting.company + " · " + posting.source : "",
+    );
+  const output = useRef<HTMLDivElement>(null);
+  const skills = [
+    ...new Set(
+      terms
+        .split(/,|\n/)
+        .map((x) => x.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const variants = [
+    ...files,
+    ...(cv.trim() ? [{ name: "Pasted résumé", text: cv }] : []),
+  ];
+  function reset() {
+    show([]);
+    select(0);
+    note("");
     revise("");
-    report("");
   }
   function choose(text: string) {
-    clear();
-    setJD(text);
+    reset();
+    jd(text);
     setTerms(requirements(text).join(", "));
   }
-  async function extract(file: Promise<Blob>) {
-    clear();
-    setWorking(true);
-    try {
-      setCV(await pdfText(await file));
-      report("Check the extracted lines before matching.");
-    } catch {
-      setCV("");
-      report(
-        "Couldn’t read this PDF. Paste selectable text or try an unlocked résumé up to 3 MB and 15 pages.",
-      );
-    } finally {
-      setWorking(false);
+  async function read(arr: { name: string; blob: () => Promise<Blob> }[]) {
+    reset();
+    wait(true);
+    const next = [...files],
+      failed = [];
+    for (const item of arr.slice(0, 5 - files.length)) {
+      try {
+        next.push({ name: item.name, text: await pdfText(await item.blob()) });
+      } catch {
+        failed.push(item.name);
+      }
     }
+    load(next);
+    wait(false);
+    note(
+      [
+        failed.length
+          ? "Unable to read " + failed.join(", ") + ". Paste the text instead."
+          : "",
+        arr.length + files.length > 5
+          ? "Up to five PDF versions per review."
+          : "",
+      ].join(" "),
+    );
   }
-  const selected = [
-    ...new Map(
-      terms
-        .split(/[,\n]/)
-        .map((x) => x.trim())
-        .filter((x) => x)
-        .map((x) => [x.toLowerCase(), x]),
-    ).values(),
-  ];
+  function analyze() {
+    const ranking = variants
+      .map((v) => ({ name: v.name, result: fit(v.text, description, skills) }))
+      .sort((a, b) => (b.result.score ?? 0) - (a.result.score ?? 0));
+    show(ranking);
+    select(0);
+    revise(ranking[0].result.top.join("\n"));
+    requestAnimationFrame(() =>
+      output.current?.scrollIntoView({ block: "start" }),
+    );
+  }
+  const r = reports[active]?.result;
   return (
-    <section className="match pane">
-      <h2>
-        <FileSearch /> Match a résumé to a role
-      </h2>
-      <p>
-        Text analysis runs in this browser. Pasted text and drafts disappear
-        when you leave this tab. No AI service receives them.
-      </p>
-      <div className="matchGrid">
-        <div>
-          <label>
-            Job description
-            <select
-              value={job}
+    <section className="lab">
+      <div className="pane">
+        <div className="eyebrow">Résumé studio</div>
+        <h2>Which version fits this role?</h2>
+        <Modes mode={mode} change={change} />
+        <div className="split">
+          <div className="stack">
+            <h3>1 · Job description</h3>
+            {mode !== "Offline" && (
+              <select
+                aria-label="Choose a tracked role"
+                value={job}
+                onChange={(e) => {
+                  pick(e.target.value);
+                  label("");
+                  choose(
+                    state.jobs.find((j) => j.id === e.target.value)
+                      ?.description || "",
+                  );
+                }}
+              >
+                <option value="">Paste a JD or choose a tracked role</option>
+                {state.jobs
+                  .filter((j) => !j.archived && j.description)
+                  .map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.company} · {j.title}
+                    </option>
+                  ))}
+              </select>
+            )}
+            {source && (
+              <p>
+                {source} · Check the original listing and add any missing
+                requirements.
+              </p>
+            )}
+            <textarea
+              rows={8}
+              maxLength={40000}
+              aria-label="Job description"
+              placeholder="Paste requirements, responsibilities and preferred skills…"
+              value={description}
               onChange={(e) => {
-                setJob(e.target.value);
-                choose(
-                  state.jobs.find((j) => j.id === e.target.value)
-                    ?.description ?? "",
-                );
-              }}
-            >
-              <option value="">Paste a description</option>
-              {state.jobs
-                .filter((j) => !j.archived)
-                .map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {j.company} · {j.title}
-                    {j.description ? "" : " · needs description"}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <textarea
-            aria-label="Job description text"
-            rows={7}
-            maxLength={40000}
-            value={description}
-            onChange={(e) => choose(e.target.value)}
-            placeholder="Paste the requirements from the job posting…"
-          />
-        </div>
-        <div>
-          <label>
-            Résumé source
-            <select
-              value=""
-              disabled={working}
-              onChange={(e) => {
-                if (e.target.value) extract(fileData(e.target.value));
-              }}
-            >
-              <option value="">Use a saved PDF or paste text</option>
-              {state.docs.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <textarea
-            aria-label="Résumé text"
-            disabled={working}
-            rows={7}
-            maxLength={60000}
-            value={cv}
-            onChange={(e) => {
-              clear();
-              setCV(e.target.value);
-            }}
-            placeholder="Paste your résumé here or choose a local PDF below…"
-          />
-          <label className="link">
-            Read a PDF from this device
-            <input
-              className="sr"
-              type="file"
-              accept=".pdf"
-              disabled={working}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) extract(Promise.resolve(file));
-                e.target.value = "";
+                pick("");
+                choose(e.target.value);
               }}
             />
-          </label>
+            <label>
+              Skills to check · {skills.length}
+              <textarea
+                rows={2}
+                placeholder="Add any missing skills, separated by commas"
+                value={terms}
+                maxLength={1600}
+                onChange={(e) => {
+                  reset();
+                  setTerms(e.target.value);
+                }}
+              />
+            </label>
+            {description && !skills.length && (
+              <p>Add a requirement above to start a custom check.</p>
+            )}
+          </div>
+          <div className="stack">
+            <h3>2 · Résumé versions</h3>
+            {mode !== "Offline" && !!state.docs.length && (
+              <select
+                disabled={working || files.length >= 5}
+                aria-label="Add saved PDF"
+                value=""
+                onChange={(e) => {
+                  const d = state.docs.find((d) => d.id === e.target.value);
+                  if (d) read([{ name: d.name, blob: () => fileData(d.id) }]);
+                }}
+              >
+                <option value="">Add a saved PDF</option>
+                {state.docs.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <textarea
+              rows={8}
+              aria-label="Résumé text"
+              placeholder="Paste your résumé or select up to five PDFs below…"
+              value={cv}
+              maxLength={60000}
+              onChange={(e) => {
+                reset();
+                write(e.target.value);
+              }}
+            />
+            <label className="fileDrop">
+              <FileText /> Add PDF versions · 3 MB each
+              <input
+                type="file"
+                accept=".pdf"
+                disabled={working || files.length >= 5}
+                multiple
+                onChange={(e) => {
+                  read(
+                    Array.from(e.target.files || []).map((f) => ({
+                      name: f.name,
+                      blob: async () => f,
+                    })),
+                  );
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {files.map((f, i) => (
+              <button
+                className="variant"
+                disabled={working}
+                key={i}
+                onClick={() => {
+                  reset();
+                  load(files.filter((x) => x !== f));
+                }}
+              >
+                {f.name} <b>Remove</b>
+              </button>
+            ))}
+            <p>
+              These files are read on this device. Use Saved PDFs to keep a copy
+              in your workspace.
+            </p>
+          </div>
+        </div>
+        <div role="status">
+          {working ? "Reading PDFs…" : msg}
+          {skills.length > 60 ? "Choose up to 60 requirements." : ""}
+        </div>
+        <div className="actions">
+          <button
+            className="primary"
+            disabled={
+              working ||
+              !description.trim() ||
+              !skills.length ||
+              skills.length > 60 ||
+              !variants.length
+            }
+            onClick={analyze}
+          >
+            Compare{" "}
+            {variants.length > 1 ? variants.length + " versions" : "résumé"}
+          </button>
+          <button
+            className="control"
+            disabled={working}
+            onClick={() => {
+              choose("");
+              write("");
+              load([]);
+              pick("");
+              label("");
+            }}
+          >
+            Clear
+          </button>
         </div>
       </div>
-      <label>
-        Skills to check · edit the suggestions, separated by commas
-        <textarea
-          rows={2}
-          maxLength={1200}
-          placeholder="Java, Spring Boot, Kafka, partner integrations"
-          value={terms}
-          onChange={(e) => {
-            clear();
-            setTerms(e.target.value);
-          }}
-        />
-      </label>
-      <div role="status">{working ? "Reading PDF…" : message}</div>
-      <div className="tools">
-        <button
-          className="primary"
-          disabled={
-            working || !selected.length || !cv.trim() || selected.length > 60
-          }
-          onClick={() => {
-            show(compareText(cv, selected));
-            revise(extractHighlights(cv, selected).join("\n"));
-          }}
-        >
-          Check coverage
-        </button>
-        <button
-          className="control"
-          disabled={working}
-          onClick={() => {
-            setJob("");
-            choose("");
-            setCV("");
-          }}
-        >
-          Clear text
-        </button>
-        {selected.length > 60 && <span>Choose up to 60 skills.</span>}
-      </div>
-      {analysis && (
-        <div className="matchResult" aria-live="polite">
-          <h3>
-            {analysis.percent}% keyword coverage · {analysis.matched.length} of{" "}
-            {analysis.hits.length} found
-          </h3>
-          <progress
-            value={analysis.matched.length}
-            max={analysis.hits.length}
-          />
+      {r && (
+        <div className="pane" ref={output} aria-live="polite">
+          <div className="eyebrow">
+            {reports.length > 1
+              ? "Best evidence · " + reports[0].name
+              : "Suggested focus"}
+          </div>
+          <h2>{r.focus} résumé</h2>
+          {reports.map((v, i) => (
+            <button
+              className="variant"
+              aria-pressed={active === i}
+              key={i}
+              onClick={() => {
+                select(i);
+                revise(v.result.top.join("\n"));
+              }}
+            >
+              <span>
+                {i + 1}. {v.name}
+              </span>
+              <b>{v.result.score}%</b>
+            </button>
+          ))}
           <p>
-            This counts terms and known synonyms. Check each line for context
-            and experience level.
+            Weighted evidence score · required ×3, core ×2, preferred ×1. Action
+            examples get full credit, mentions get 40%. Check the lines for
+            context. This cannot predict an ATS decision.
           </p>
-          {!!analysis.missing.length && (
+          {r.exp && (
             <p>
-              <strong>No matching line found</strong> ·{" "}
-              {analysis.missing.map((x) => x.term).join(", ")}
+              <b>Check experience manually</b> · {r.exp}
             </p>
           )}
-          {analysis.matched.map((h) => (
-            <div className="evidence" key={h.term}>
-              <strong>{h.term}</strong>
-              <span>{h.line}</span>
-            </div>
+          <div className="metrics">
+            {[
+              ["Missing", r.gaps.length],
+              ["Mentioned", r.weak.length],
+              ["With examples", r.proven.length],
+            ].map(([title, n]) => (
+              <div key={title}>
+                <strong>{n}</strong>
+                {title}
+              </div>
+            ))}
+          </div>
+          <h3>What to improve first</h3>
+          {r.rows
+            .filter((x) => x.quality < 1)
+            .slice(0, 3)
+            .map((x) => (
+              <div key={x.term} className="fix">
+                <b>
+                  {x.term} · {x.level}
+                </b>
+                <p>{suggestion(x.term, x.quality)}</p>
+              </div>
+            ))}
+          {r.proven.length === r.rows.length && (
+            <p>
+              Examples found for every selected skill. Verify your dates, scope
+              and results against the original JD.
+            </p>
+          )}
+          <h3>Evidence by requirement</h3>
+          {r.rows.map((x) => (
+            <details key={x.term} className="proof">
+              <summary>
+                {x.term} · {x.level}{" "}
+                <span>
+                  {x.quality === 1
+                    ? "Example"
+                    : x.quality
+                      ? "Mention"
+                      : "Missing"}
+                </span>
+              </summary>
+              <p>
+                <b>Job</b> · {x.need}
+              </p>
+              <p>
+                <b>Résumé</b> · {x.line || "No matching line"}
+              </p>
+              {suggestion(x.term, x.quality)}
+            </details>
           ))}
-          {!!analysis.matched.length && (
-            <>
-              <label>
-                Tailored highlights · edit before downloading
-                <textarea
-                  rows={7}
-                  value={draft}
-                  onChange={(e) => revise(e.target.value)}
-                />
-              </label>
+          {r.top.length > 0 && (
+            <label>
+              Lead with these lines · edit before using
+              <textarea
+                rows={6}
+                value={draft}
+                onChange={(e) => revise(e.target.value)}
+              />
+            </label>
+          )}
+          <div className="actions">
+            {draft && (
               <button
                 className="control"
-                disabled={!draft.trim()}
-                onClick={() => save(draft)}
+                onClick={() => save(draft, "highlights")}
               >
-                <Download /> Download highlights
+                Save highlights
               </button>
-            </>
-          )}
+            )}
+            <button
+              className="control"
+              onClick={() => save(comparisonText(r), "analysis")}
+            >
+              <Download />
+              Save report
+            </button>
+          </div>
+          <Review key={mode + active} shared={shared} mode={mode} r={r} />
         </div>
       )}
     </section>

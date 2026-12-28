@@ -1,4 +1,12 @@
-# CareerOS · private tracker 0.9.0
+# CareerOS · private tracker 0.10.0
+
+## Release 0.10
+
+Open Résumés to rank up to five text PDFs plus a pasted résumé against a JD. Check the extracted requirements and edit them before comparing. The score weights required, core and preferred skills at 3, 2 and 1. A mention receives 40% credit. Action verbs are a heuristic. Verify the original lines, dates, experience and eligibility manually. The report can miss synonyms and misread headings or negation.
+
+Basic runs in the browser. Community can check common skills in comparable public postings. Personal sends only an approved summary and a one-request key through the owner-only Worker to OpenRouter. It requests the free router with provider data collection denied and has no paid fallback. Shared reviews need an optional COMMUNITY_FREE_KEY with a 20-request UTC daily cap. Leave it unset by default. Offline skips discovery and provides a standalone, network-disabled HTML text checker. The dashboard, saved file library and mailbox still use the network.
+
+The private Worker provides profile and employer feeds. PROFILE_NAME is an optional private account label. TRACKER_OWNER must match the authenticated email. Feed searches use fixed employer identifiers with an hour cache, and no résumé text, user preferences or account details. A manually refreshed ASAI snapshot expires after 30 days. Verify all listings on the original site. The standalone Spring UI supports the local comparison and search links. The Worker endpoints require a separate private deployment.
 
 ## Release 0.9
 
@@ -66,7 +74,7 @@ The script starts a local PostgreSQL instance and Keycloak realm, waits for disc
 
 Configure DB_URL (PostgreSQL JDBC URL), DB_PASSWORD (career_app), DB_MIGRATOR and DB_MIGRATOR_PASSWORD. The runtime must be a non-owner role named career_app with no elevated privileges or schema creation rights. Create it before migration. Use a dedicated database and schema owner for migrations. Keep the public schema closed to untrusted writers. Use separate migration jobs and disable runtime Flyway for production so the app does not hold elevated credentials.
 
-Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.9.0.jar. Run tests separately against an isolated database.
+Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.10.0.jar. Run tests separately against an isolated database.
 
 Optional SMTP is disabled by default. With approved delivery settings, configure CAREER_EMAIL=true, CAREER_FROM, SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD. Use a verified sign-in email and a STARTTLS relay. The scheduler polls every 30 seconds. Mail is generic and only sent to the verified account address. Verified users can opt into email under Settings. Only reminders due after the start of the current opt-in period qualify. In-app due items remain visible without SMTP.
 

@@ -1,3 +1,4 @@
+import { coachRequest, listings, serviceCatalog } from "./portals.js";
 import { workspace } from "./workspace.js";
 // Only the private Sites gateway may invoke the service endpoint. It consumes
 // the service token before dispatch. No API here accepts a client-chosen owner.
@@ -103,6 +104,8 @@ async function api(req, env, path) {
     try {
       data = JSON.parse(raw);
       if (data.action === "status") return reply(await stats(db));
+      if (["catalog", "scan"].includes(data.action))
+        return reply(await serviceCatalog(db, data));
       if (data.action !== "update" || data.account?.toLowerCase() !== owner)
         return reply({ error: "Check mailbox" }, 403);
       rows = normalize(data.rows);
@@ -137,6 +140,26 @@ async function api(req, env, path) {
   }
   if (!visitor || !email || email.toLowerCase() !== owner)
     return reply({ error: "Owner access required" }, 403);
+  if (path === "/sync/profile" && req.method === "GET") {
+    let name = h.get("oai-authenticated-user-full-name") || "";
+    if (
+      h.get("oai-authenticated-user-full-name-encoding") ===
+      "percent-encoded-utf-8"
+    )
+      try {
+        name = decodeURIComponent(name);
+      } catch {
+        name = "";
+      }
+    return reply({
+      name: env.PROFILE_NAME || name || email.split("@")[0],
+      email,
+      community: !!env.COMMUNITY_FREE_KEY,
+    });
+  }
+  if (path === "/sync/discover" && req.method === "GET")
+    return reply(await listings(db));
+  if (path === "/sync/review") return coachRequest(req, env, reply);
   if (path === "/sync/workspace" || path.startsWith("/sync/files/"))
     return workspace(req, env, path, visitor, reply, headers, stages);
   if (path === "/sync/mail" && req.method === "GET") {
@@ -227,6 +250,12 @@ export function handler(assets) {
           headers: {
             ...headers,
             "Content-Type": type,
+            ...(path === "/careeros-offline.html"
+              ? {
+                  "Content-Disposition":
+                    "attachment; filename=careeros-offline.html",
+                }
+              : {}),
             "Content-Security-Policy":
               "default-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",
           },

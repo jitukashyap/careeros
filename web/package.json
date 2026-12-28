@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build --mode hosted && node scripts/package-worker.mjs && node scripts/validate-artifact.mjs",
+    "build": "node scripts/make-offline.mjs && tsc --noEmit && vite build --mode hosted && node scripts/package-worker.mjs && node scripts/validate-artifact.mjs",
     "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs",
-    "server": "tsc --noEmit && vite build",
-    "local": "tsc --noEmit && vite build --mode demo",
-    "dev": "vite --mode demo"
+    "server": "node scripts/make-offline.mjs && tsc --noEmit && vite build",
+    "local": "node scripts/make-offline.mjs && tsc --noEmit && vite build --mode demo",
+    "dev": "node scripts/make-offline.mjs && vite --mode demo"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.5",
@@ -22,6 +22,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "prettier": "^3.6.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",

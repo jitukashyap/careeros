@@ -34,3 +34,6 @@ The hosted release passed 17 frontend and Worker tests and a production TypeScri
 ## Version 0.9
 
 28 frontend and Worker tests and 11 Spring tests passed. Tested a fresh frontend install and a Java 21 production package with synthetic PostgreSQL data. Seven tables matched after local backup and restore. The npm audit reported no known findings in this lockfile. In three local runs on 500 synthetic applications the merge function took 293–344 ms before indexing and 16–37 ms after indexing. These are local timings, not production load tests. No real inbox data was used in the test suite.
+
+## 0.10
+All 34 web and Worker tests passed, along with the hosted artifact and server UI builds. Browser checks at 320 and 390 CSS pixels used synthetic data. Checked the tracker, navigation, Discover filters, profile modal and a comparison with a missing skill, one mention and one project example. Authenticated profile responses, private access and free routing were tested with fixtures. The production service returned employer feed counts. No external model request with a real key was made. No physical handset test or authenticated hosted browser session.
