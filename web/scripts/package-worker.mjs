@@ -19,7 +19,13 @@ for (const file of await readdir(root + "/assets")) {
     ),
   ];
 }
-const code = await readFile("worker/index.js", "utf8");
+const code =
+  (await readFile("worker/workspace.js", "utf8")) +
+  "\n" +
+  (await readFile("worker/index.js", "utf8")).replace(
+    /^import .*workspace.js.*$/m,
+    "",
+  );
 await mkdir(root + "/server", { recursive: true });
 await writeFile(
   root + "/server/index.js",

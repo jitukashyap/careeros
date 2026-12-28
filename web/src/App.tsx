@@ -151,6 +151,14 @@ function App() {
     [offline, setOffline] = useState(false),
     [practiceId, practiceRole] = useState("");
   const syncing = useRef(false);
+  const [legacy, oldData] = useState(""),
+    [migration, showMigration] = useState("");
+  useEffect(() => {
+    if (db.hosted)
+      db.legacySummary()
+        .then(oldData)
+        .catch(() => {});
+  }, []);
   async function sync() {
     if (syncing.current) return;
     syncing.current = true;
@@ -169,11 +177,17 @@ function App() {
   }
   useEffect(() => {
     if (!db.hosted) return;
-    sync();
+    const visible = () => {
+      if (!document.hidden) sync();
+    };
+    document.addEventListener("visibilitychange", visible);
     const timer = setInterval(() => {
       if (!document.hidden) sync();
     }, 300000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
   }, []);
   const [page, nav] = useState(0),
     [query, search] = useState(""),
@@ -197,7 +211,11 @@ function App() {
     err("");
   };
   useEffect(() => {
-    refresh().catch((e) => err(e.message));
+    refresh()
+      .then(() => {
+        if (db.hosted) sync();
+      })
+      .catch((e) => err(e.message));
     let timer = setInterval(() => tick(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
@@ -269,6 +287,11 @@ function App() {
             <button className="primary" onClick={() => location.reload()}>
               Try again
             </button>
+            {db.hosted && (
+              <a href="/signin-with-chatgpt?return_to=%2F" target="_top">
+                Sign in again
+              </a>
+            )}
           </>
         ) : state === null ? (
           <>
@@ -654,7 +677,7 @@ function App() {
           <div className="spacer" />
           {db.demo && (
             <button className="preview" onClick={() => open("Settings")}>
-              {db.hosted ? "Settings" : "On this device"}
+              {db.hosted ? "Private workspace" : "On this device"}
             </button>
           )}
           <button
@@ -700,6 +723,14 @@ function App() {
           {newButton}
         </div>
         {!modal && notices}
+        {db.hosted && legacy && !migration && !db.alreadyImported() && (
+          <div className="legacy">
+            <span>Earlier data on this device · {legacy}</span>
+            <button className="control" onClick={() => open("Settings")}>
+              Review import
+            </button>
+          </div>
+        )}
         {page === 0 ? (
           <>
             {db.hosted ? (
@@ -747,7 +778,7 @@ function App() {
                   Import
                 </button>
                 <button
-                  title="Load the latest saved Gmail results"
+                  title="Refresh all saved changes and Gmail results"
                   className="primary"
                   onClick={sync}
                   disabled={checking || busy}
@@ -1585,7 +1616,69 @@ function App() {
           {modal === "Settings" && (
             <div className="stack">
               <h3>{s.name}</h3>
-              {db.demo ? (
+              {db.hosted ? (
+                <>
+                  <p>CareerOS v0.4 · Signed in with ChatGPT</p>
+                  <p>
+                    Jobs, reminders, practice answers and PDFs sync across your
+                    devices. Refresh to see the latest changes. Reminders appear
+                    while the tracker is open.
+                  </p>
+                  {legacy && (
+                    <div className="stack">
+                      <h3>Earlier browser data</h3>
+                      <p>
+                        {legacy}. Import only your own data. Matching cloud
+                        edits take priority. The original stays in this browser.
+                      </p>
+                      <button
+                        className="control"
+                        disabled={busy}
+                        onClick={() =>
+                          run(
+                            db.downloadLegacy,
+                            "Browser backup downloaded",
+                            () => {},
+                          )
+                        }
+                      >
+                        Download browser backup
+                      </button>
+                      <button
+                        className="primary"
+                        disabled={busy || checking}
+                        onClick={() =>
+                          run(
+                            async () => {
+                              const conflicts = await db.importLegacy();
+                              try {
+                                localStorage.setItem(
+                                  "careeros-v04-imported",
+                                  "yes",
+                                );
+                              } catch {}
+                              showMigration(
+                                conflicts
+                                  ? conflicts +
+                                      " overlapping edits left in this browser. Cloud edits preserved."
+                                  : "Import complete. Your original is still available here.",
+                              );
+                            },
+                            "Browser records reviewed",
+                            () => {},
+                          )
+                        }
+                      >
+                        Import into my account
+                      </button>
+                      <p role="status">{migration}</p>
+                    </div>
+                  )}
+                  <a href="/signout-with-chatgpt?return_to=%2F" target="_top">
+                    Sign out
+                  </a>
+                </>
+              ) : db.demo ? (
                 <p>
                   Your tracker is stored in this browser. Reminders appear while
                   the tracker is open. Clearing browser data removes your edits.{" "}
@@ -1599,8 +1692,7 @@ function App() {
                 <>
                   <h3>Gmail updates</h3>
                   <p>
-                    Email records live in your private inbox. Edits, practice
-                    answers and files stay on this device. Refresh loads the
+                    Gmail checks run at 9 am and 6 pm IST. Refresh loads the
                     latest saved results. Pausing stops future imports. No
                     messages are changed in Gmail.
                   </p>
@@ -1623,7 +1715,7 @@ function App() {
                     onClick={() =>
                       request(
                         "Erase synced data",
-                        "Pause imports, erase all private inbox records and clear this device. Other devices may still hold copies. Your Gmail messages will not change.",
+                        "Pause imports and delete all synced jobs, reminders, answers, PDFs and inbox records across devices. Earlier browser copies and exports remain. Your Gmail messages will not change.",
                         async () => {
                           await db.syncSettings("erase");
                           report({ paused: 1 });
@@ -1652,16 +1744,26 @@ function App() {
                 className="danger"
                 onClick={() =>
                   request(
-                    db.demo ? "Clear workspace" : "Delete account",
-                    db.demo
-                      ? "Remove all jobs and files in this browser. Synced entries can return at the next refresh."
-                      : "Delete all CareerOS data including your files. This cannot be undone. Your login provider account stays active.",
+                    db.hosted
+                      ? "Clear cloud workspace"
+                      : db.demo
+                        ? "Clear workspace"
+                        : "Delete account",
+                    db.hosted
+                      ? "Delete all jobs, answers, PDFs and reminders across devices. Gmail records can return on refresh. Earlier browser copies remain."
+                      : db.demo
+                        ? "Remove all jobs and files in this browser. Synced entries can return at the next refresh."
+                        : "Delete all CareerOS data including your files. This cannot be undone. Your login provider account stays active.",
                     () => db.reset(),
                   )
                 }
               >
                 <Trash2 />
-                {db.demo ? "Clear local data" : "Delete account"}
+                {db.hosted
+                  ? "Clear cloud workspace"
+                  : db.demo
+                    ? "Clear local data"
+                    : "Delete account"}
               </button>
             </div>
           )}

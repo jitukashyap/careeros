@@ -15,7 +15,7 @@ import { parseInbox } from "./inbox";
 export const hosted = import.meta.env.MODE === "hosted";
 export const demo = hosted || import.meta.env.MODE === "demo";
 let token = "";
-type Local = MailStore & { files: Record<string, Blob> };
+import { mutate, request, readCloud, migrateLegacy, type Local } from "./cloud";
 const key = "workspace";
 const dataElement = document.getElementById("personal-seed");
 export const personal = !!dataElement;
@@ -25,7 +25,10 @@ function initial(): Local {
     files: {},
   };
 }
-async function local<T>(operation: (s: Local) => T): Promise<T> {
+function local<T>(fn: (s: Local) => T) {
+  return hosted ? mutate(fn) : browser(fn);
+}
+async function browser<T>(operation: (s: Local) => T): Promise<T> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(
       personal
@@ -100,6 +103,7 @@ async function api(
   return r;
 }
 export async function load(): Promise<State | null> {
+  if (hosted) return (await readCloud()).state ?? empty();
   if (demo) return local(({ files, ...s }) => s);
   const session = await (await api("session")).json();
   token = session.token;
@@ -147,6 +151,8 @@ export const remove = (
         if (kind === "reminders") {
           if (s.tasks.find((t) => t.id === id)?.version !== v)
             throw Error("Reload before deleting.");
+          if (s.tasks.find((t) => t.id === id)?.version !== v)
+            throw Error("Reminder changed. Refresh and retry.");
           s.tasks = s.tasks.filter((t) => t.id !== id);
         }
         if (kind === "files") {
@@ -179,17 +185,21 @@ function download(b: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
 const fileData = async (id: string) =>
-  demo ? local((s) => s.files[id]) : (await api("files/" + id)).blob();
+  hosted
+    ? (await request("files/" + id)).blob()
+    : demo
+      ? local((s) => s.files[id])
+      : (await api("files/" + id)).blob();
 export async function getFile(id: string, name: string) {
   download(await fileData(id), name);
 }
-export async function exportAll(s: State) {
+export async function exportAll(s: State, legacy?: Local) {
   let data: Record<string, Uint8Array> = {
     "tracker.json": strToU8(JSON.stringify(s, null, 2)),
   };
   for (let d of s.docs)
     data["resumes/" + d.id + ".pdf"] = new Uint8Array(
-      await (await fileData(d.id)).arrayBuffer(),
+      await (legacy ? legacy.files[d.id] : await fileData(d.id)).arrayBuffer(),
     );
   download(
     new Blob([new Uint8Array(zipSync(data, { level: 0 }))]),
@@ -197,6 +207,10 @@ export async function exportAll(s: State) {
   );
 }
 export async function reset() {
+  if (hosted)
+    return mutate((s) => {
+      Object.assign(s, empty(), { excluded: [] });
+    });
   if (demo)
     return local((s) => Object.assign(s, empty(), { files: {}, excluded: [] }));
   await api("account", "DELETE");
@@ -245,4 +259,48 @@ export async function syncSettings(action: "pause" | "resume" | "erase") {
   });
   if (!r.ok) throw Error("Could not change Gmail updates.");
   if (action === "erase") await reset();
+}
+
+export async function legacySummary() {
+  const old = await browser((s) => s);
+  if (
+    !old.jobs.length &&
+    !old.docs.length &&
+    !old.tasks.length &&
+    !old.excluded?.length
+  )
+    return "";
+  return (
+    old.jobs.length +
+    " jobs, " +
+    old.tasks.length +
+    " reminders and " +
+    old.docs.length +
+    " PDFs"
+  );
+}
+export async function downloadLegacy() {
+  const old = await browser((s) => s),
+    { files, ...snapshot } = old;
+  await exportAll(snapshot, old);
+}
+export async function importLegacy() {
+  const old = await browser((s) => s);
+  for (const doc of old.docs) {
+    await mutate((s) => {
+      if (s.docs.some((d) => d.id === doc.id)) return;
+      if (!old.files[doc.id])
+        throw Error("Missing local PDF. Keep this browser copy.");
+      s.docs.push(doc);
+      s.files[doc.id] = old.files[doc.id];
+    });
+  }
+  return mutate((s) => migrateLegacy(s, old));
+}
+export function alreadyImported() {
+  try {
+    return localStorage.getItem("careeros-v04-imported") === "yes";
+  } catch {
+    return false;
+  }
 }

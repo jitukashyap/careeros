@@ -156,7 +156,7 @@ export function ImportPanel({
       </div>
       <p className="fine">
         HTML, JSON or EML · Up to 30 MB.{" "}
-        {db.demo
+        {db.demo && !db.hosted
           ? "Saved only in this browser."
           : "Only approved entries are saved to your account."}{" "}
         Email bodies and attachments are excluded.

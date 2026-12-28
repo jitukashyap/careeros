@@ -10,3 +10,7 @@ The local import dialog was opened in the managed browser. File ingestion and du
 
 
 The Worker bundle was deployed privately. Its service updater wrote the initial mailbox-derived records and confirmed totals through a second request. A service-only call to the visitor mailbox was denied. The owner read and browser merge were exercised locally against the built Worker and SQLite. The local browser preview was used to open comparison, insights and practice, enter a synthetic answer, save and navigate questions. Hosted visitor login was not exercised. A linked background task was enabled but its first scheduled run had not occurred at verification time.
+
+## Private workspace 0.4
+
+The hosted release passed 17 frontend and Worker tests and a production TypeScript build. Tests use synthetic identities, in-memory SQLite and an object-storage test double. Coverage includes two clients sharing records, two simultaneous writers, denied cross-origin writes, separate member IDs, PDF access and cleanup, failed uploads, sealed submissions and migration replay. Testing these paths locally does not establish that a real two-device sign-in and file transfer has been completed.

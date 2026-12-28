@@ -1,3 +1,4 @@
+import { workspace } from "./workspace.js";
 // Only the private Sites gateway may invoke the service endpoint. It consumes
 // the service token before dispatch. No API here accepts a client-chosen owner.
 const headers = {
@@ -134,6 +135,8 @@ async function api(req, env, path) {
   }
   if (!visitor || !email || email.toLowerCase() !== owner)
     return reply({ error: "Owner access required" }, 403);
+  if (path === "/sync/workspace" || path.startsWith("/sync/files/"))
+    return workspace(req, env, path, visitor, reply, headers, stages);
   if (path === "/sync/mail" && req.method === "GET") {
     const state = await stats(db);
     const grouped = new Map();

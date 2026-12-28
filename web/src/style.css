@@ -1285,3 +1285,4 @@ textarea {
     font-size: 0.85rem;
   }
 }
+.legacy{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem;margin:0 0 1rem;background:#eff6ff;color:#1e3a5f;border-radius:.75rem;font-size:1rem}

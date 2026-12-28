@@ -1,12 +1,20 @@
-# CareerOS Core · inbox pilot 0.3.0
+# CareerOS · private workspace 0.4.0
 
 One Spring Boot 3.5 application serves a React 19 / TypeScript tracker. Each authenticated user gets their own workspace at the same origin. This is pilot code, with a second local-only demo build for design review. Use fictional data during evaluation.
+
+## Private tracker 0.4
+
+The hosted tracker uses ChatGPT sign-in and a second, server-side owner check. D1 stores a workspace revision for each authenticated member. R2 keeps PDF objects private. The hosted release needs the DB and BUCKET bindings. Keep the mailbox service on an owner-only origin. The Spring and local builds remain available for separate testing.
+
+On every browser used with 0.3, open Settings, download the earlier browser backup, then choose **Import into my account**. The tracker matches Gmail message IDs, remaps reminders, keeps cloud edits on conflict, and leaves original browser data untouched. Import from the most up-to-date device first. Refresh the other device to see changes. For overlapping edits, compare with the backup before clearing old browser storage.
+
+A change uses a conditional write against the last read revision. Concurrent saves can require a refresh and retry. Each workspace supports 1.65 MB of serialized records and 20 separate PDFs of up to 3 MiB each. Removed PDFs lose access immediately. Object deletion retries on workspace reads. An interrupted upload can leave an inaccessible object queued for cleanup after 24 hours.
 
 ## What changed in 0.3
 
 Open Compare to see requirements, location, salary and progress for two roles. Edit the description to fill in requirements a receipt omitted. Practice offers five prompts per role, using the role title, employer and an extract from the description. Save drafts before switching jobs. Insights counts current stages and highlights up to seven follow-ups for roles waiting at least a week. The speaking-time estimate assumes 130 words per minute. No model receives application data.
 
-The repository has three execution modes. The Spring service is for testing individual OIDC accounts. The local browser build uses IndexedDB and no network sync. The separate private hosted pilot uses an owner-only Worker and a scheduled mailbox reader. Only its normalized mailbox records travel between devices. Local user edits, tasks, practice answers, hidden entries and files remain in the current browser. Do not use shared browser profiles. A manual refresh reads the latest stored mailbox results. The scheduled job checks for new messages while the site is closed.
+The repository has three execution modes. The Spring service is for testing individual OIDC accounts. The local browser build uses IndexedDB and no network sync. The separate private hosted pilot uses an owner-only Worker and a scheduled mailbox reader. Mailbox records, saved job edits, tasks, practice answers and files travel between devices on the same account. Do not use shared browser profiles. A manual refresh reads the latest stored mailbox results. The scheduled job checks for new messages while the site is closed.
 
 New records are added automatically. A subsequent employer decision appears for review without closing an existing job or changing reminders. Different role names, aliases, absent titles, repeated attempts and digest emails may need correction. Review flags are prompts for the user, not a guarantee of correct classification.
 
@@ -78,6 +86,6 @@ Browser batches use a single IndexedDB transaction. Server imports issue one ver
 
 ## Private deployment adapter
 
-The hosted adapter is separate from the Spring API. Its service endpoint relies on a private authenticated gateway, an owner-only audience, stripped service credentials and trusted visitor headers. Do not expose it on a public origin. Hosting identifiers, real data and credentials are excluded from this portable archive. The hosted build command needs a site-specific .openai/hosting.json with a DB binding and a TRACKER_OWNER runtime secret. Use the local build or the Spring deployment instructions above elsewhere.
+The hosted adapter is separate from the Spring API. Its service endpoint relies on a private authenticated gateway, an owner-only audience, stripped service credentials and trusted visitor headers. Do not expose it on a public origin. Hosting identifiers, real data and credentials are excluded from this portable archive. The hosted build command needs a site-specific .openai/hosting.json with DB and BUCKET bindings and a TRACKER_OWNER runtime secret. Use the local build or the Spring deployment instructions above elsewhere.
 
-The scheduled mailbox reader checks for paused status, searches Gmail with overlap, writes only structured records, and verifies the resulting count through a second request. Message IDs are unique. It never sends, labels or deletes Gmail messages. Erasing synced records pauses intake and clears this device. Resuming can reimport recent receipts. Existing downloads, exports and other browsers can retain copies. The hosted service does not supply per-visitor Gmail account authorization. Keep it private.
+The scheduled mailbox reader checks for paused status, searches Gmail with overlap, writes only structured records, and verifies the resulting count through a second request. Message IDs are unique. It never sends, labels or deletes Gmail messages. Erasing synced records pauses intake and clears the cloud workspace. Resuming can reimport recent receipts. Existing downloads, exports and other browsers can retain copies. The hosted service does not supply per-visitor Gmail account authorization. Keep it private.
