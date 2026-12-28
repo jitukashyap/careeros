@@ -80,7 +80,7 @@ async function api(
   }
   if (version !== undefined) h["If-Match"] = String(version);
   const multi = body instanceof FormData;
-  if (body && !multi) h["Content-Type"] = "application/json";
+  if (body !== undefined && !multi) h["Content-Type"] = "application/json";
   const r = await fetch("/api/" + path, {
     method,
     headers: h,
@@ -304,3 +304,10 @@ export function alreadyImported() {
     return false;
   }
 }
+export async function connectGmail() {
+  await api("inbox/connect", "POST");
+  location.assign("/oauth2/authorization/gmail");
+}
+export const disconnectGmail = () => api("inbox/connect", "DELETE");
+export const reminderEmail = (enabled: boolean) =>
+  api("reminder-email", "PUT", enabled);

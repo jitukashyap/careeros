@@ -23,6 +23,24 @@ public class Career {
           .exceptionHandling(e->e.authenticationEntryPoint((r,s,x)->s.sendError(401)))
           .oauth2Login(o->o.authorizedClientRepository(new org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository()).successHandler((r,s,a)->{
               OidcUser u=(OidcUser)a.getPrincipal();
+              var session=r.getSession();
+              var login=(org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken)a;
+              if ("gmail".equals(login.getAuthorizedClientRegistrationId())) {
+                  var ticket=session.getAttribute("gmail-consent");
+                  session.removeAttribute("gmail-consent");
+                  if (!(ticket instanceof Gmail.Consent consent) ||
+                      !consent.matches(u.getIssuer().toString(),u.getSubject(),java.time.Instant.now()) ||
+                      !consent.owner().equals(session.getAttribute("workspace"))) {
+                      session.invalidate();
+                      s.sendRedirect("/?gmail=mismatch");
+                      return;
+                  }
+                  session.setAttribute("gmail-linked",u.getSubject());
+                  s.sendRedirect("/");
+                  return;
+              }
+              session.removeAttribute("gmail-linked");
+              session.removeAttribute("gmail-consent");
               UUID owner=db.queryForObject("select resolve_member(?,?,?,true)", UUID.class,
                    u.getIssuer().toString(),u.getSubject(),Boolean.TRUE.equals(u.getEmailVerified())?u.getEmail():null);
               r.getSession().setAttribute("workspace",owner);

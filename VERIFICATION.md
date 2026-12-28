@@ -14,3 +14,7 @@ The Worker bundle was deployed privately. Its service updater wrote the initial 
 ## Private workspace 0.4
 
 The hosted release passed 17 frontend and Worker tests and a production TypeScript build. Tests use synthetic identities, in-memory SQLite and an object-storage test double. Coverage includes two clients sharing records, two simultaneous writers, denied cross-origin writes, separate member IDs, PDF access and cleanup, failed uploads, sealed submissions and migration replay. Testing these paths locally does not establish that a real two-device sign-in and file transfer has been completed.
+
+## Reminders and connections 0.5
+
+19 frontend and Worker tests passed. A browser download was observed using a synthetic follow-up. Eleven Spring tests passed with PostgreSQL, including consent identity and expiration checks, delivery preference checks and reminder claims. The database restore matched seven tables. No real Google authorization, mail delivery or calendar import was attempted.

@@ -23,3 +23,7 @@ Payload fields follow web/src/model.ts. Server-generated created and updated tim
 The workspace response includes gmailEnabled. The gmail profile adds authenticated, CSRF-protected POST /api/inbox/scan. Send {"page":""} to begin and then pass the opaque next token as page until next is empty. The no-store response contains messages with id, at, from, subject and text, plus next. The query, user and time window are server-controlled. This read does not add jobs. Results are transient and may contain personal data.
 
 The job PUT accepts an optional mail string containing a JSON array with up to 60 references and a total of 16,000 characters. Each has id, at, kind, source and optional handled. Gmail IDs are hexadecimal. EML fingerprints use the local- prefix. Preserve the mail value when editing a job. The client creates Gmail links from validated IDs. Subject, sender, raw body, tokens and attachments are not reference fields. Server snapshots and exports include the references.
+
+## Preferences and connections in 0.5
+
+On the Spring server, the workspace exposes gmailConnected and emailAvailable in addition to gmailEnabled and emailEnabled. All changes require a signed-in session and CSRF token. POST /api/inbox/connect starts a five-minute consent window. Follow with top-level navigation to /oauth2/authorization/gmail. DELETE /api/inbox/connect removes the session grant. PUT /api/reminder-email accepts a JSON boolean. Enabling delivery requires a verified address and configured SMTP. These endpoints are separate from the private hosted mailbox updater.

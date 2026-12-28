@@ -127,12 +127,14 @@ export function ImportPanel({
   return (
     <div className="inboxPanel">
       <p>
-        {s.gmailEnabled
-          ? "Scan the last 90 days for confirmations and updates, 25 messages at a time. Each scan refreshes your review list."
-          : "Choose your private CareerOS tracker file or downloaded Gmail messages. File imports are separate from automatic Gmail updates."}
+        {s.gmailEnabled && !s.gmailConnected
+          ? "Connect Gmail in Settings to scan your inbox or choose a file below."
+          : s.gmailEnabled
+            ? "Scan the last 90 days for confirmations and updates, 25 messages at a time. Each scan refreshes your review list."
+            : "Choose your private CareerOS tracker file or downloaded Gmail messages. File imports are separate from automatic Gmail updates."}
       </p>
       <div className="row pick">
-        {s.gmailEnabled && (!messages.length || next) && (
+        {s.gmailEnabled && s.gmailConnected && (!messages.length || next) && (
           <button className="primary" disabled={locked} onClick={fetchMail}>
             <Inbox />
             {next ? "Load more emails" : "Scan Gmail"}

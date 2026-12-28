@@ -32,7 +32,7 @@ class ReminderMail {
                 scope.bind(c.owner);
                 if(scope.db.queryForList("""
                     select id from reminder where id=? and version=? and not done
-                    and delivery='claimed' for update
+                    and delivery='claimed' and exists (select 1 from member where mail_from<=reminder.due) for update
                     """,c.id,c.version).isEmpty())return;
                 SimpleMailMessage msg=new SimpleMailMessage();
                 msg.setFrom(from);msg.setTo(c.email);msg.setSubject("CareerOS reminder");

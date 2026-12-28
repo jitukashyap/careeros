@@ -1,6 +1,12 @@
-# CareerOS · private workspace 0.4.0
+# CareerOS · reminders and connections 0.5.0
 
 One Spring Boot 3.5 application serves a React 19 / TypeScript tracker. Each authenticated user gets their own workspace at the same origin. This is pilot code, with a second local-only demo build for design review. Use fictional data during evaluation.
+
+## Reminders and connections 0.5
+
+Reminders can be downloaded individually or in a single iCalendar file for open tasks. Each entry lasts 15 minutes and requests a 10-minute warning. These are snapshots. Changes to CareerOS do not update a calendar copy. Only titles and timing are exported with event identifiers. Browser alerts are opt-in on this device and require an open tab and browser support.
+
+The Spring deployment separates Gmail consent from sign-in and supports email preferences. The hosted personal Worker continues to use its own mailbox schedule. Keep these deployments separate.
 
 ## Private tracker 0.4
 
@@ -44,9 +50,9 @@ The script starts a local PostgreSQL instance and Keycloak realm, waits for disc
 
 Configure DB_URL (PostgreSQL JDBC URL), DB_PASSWORD (career_app), DB_MIGRATOR and DB_MIGRATOR_PASSWORD. The runtime must be a non-owner role named career_app with no elevated privileges or schema creation rights. Create it before migration. Use a dedicated database and schema owner for migrations. Keep the public schema closed to untrusted writers. Use separate migration jobs and disable runtime Flyway for production so the app does not hold elevated credentials.
 
-Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.3.0.jar. Run tests separately against an isolated database.
+Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.5.0.jar. Run tests separately against an isolated database.
 
-Optional SMTP is disabled by default. With approved delivery settings, configure CAREER_EMAIL=true, CAREER_FROM, SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD. Use a verified sign-in email and a STARTTLS relay. The scheduler polls every 30 seconds. Mail is generic and only sent to the verified account address. Enabling this pilot switch affects all verified accounts. Add per-user consent before enabling it beyond local experiments. In-app due items remain visible without SMTP.
+Optional SMTP is disabled by default. With approved delivery settings, configure CAREER_EMAIL=true, CAREER_FROM, SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD. Use a verified sign-in email and a STARTTLS relay. The scheduler polls every 30 seconds. Mail is generic and only sent to the verified account address. Verified users can opt into email under Settings. Only reminders due after the start of the current opt-in period qualify. In-app due items remain visible without SMTP.
 
 ## Release-one model
 
@@ -73,9 +79,9 @@ Run the full managed-login flow, authenticated browser tests, accessibility and 
 
 ## Scan Gmail in the server build
 
-Enable the Gmail API in a Google Cloud project, configure an OAuth web client and register the callback above. For a private pilot, set test users and request the read-only Gmail scope. Use SPRING_PROFILES_ACTIVE=gmail, OIDC_ISSUER=https://accounts.google.com, OIDC_ID and OIDC_SECRET, plus the normal database settings. Never put client secrets in the React project. See the [Gmail API scope list](https://developers.google.com/workspace/gmail/api/auth/scopes) and [message search](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list).
+Enable the Gmail API in a Google Cloud project, configure an OAuth web client and register both /login/oauth2/code/career and /login/oauth2/code/gmail on the same HTTPS origin. For a private pilot, set test users and request the read-only Gmail scope. Use SPRING_PROFILES_ACTIVE=gmail, OIDC_ISSUER=https://accounts.google.com, OIDC_ID and OIDC_SECRET, plus the normal database settings. Never put client secrets in the React project. See the [Gmail API scope list](https://developers.google.com/workspace/gmail/api/auth/scopes) and [message search](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list).
 
-The Gmail profile requests mailbox permission at login for all users of that profile. Only use this profile for an informed test group. The default server profile keeps ordinary OIDC login. For public use separate permission from sign-in, add revocation controls, complete applicable reviews and verify consent, expiration and account switching end to end. A read-only Gmail token has broader access than just application emails. Tokens live in the server session. Sign out and sign in again if the grant expires.
+Use ordinary login first. In Settings, choose Connect Gmail and authorize the same account within five minutes. A different subject or expired link attempt ends the session. Disconnect removes the session grant and leaves imported records intact. To revoke provider consent, remove the app in your Google account. The read-only scope covers more than job mail. Reconnect when the token expires. Test with an approved Google project before wider use.
 
 Choose Import from email, then Scan Gmail. The server searches the last 90 days on demand and returns up to 25 messages per page. Load older pages before editing the review list. No scheduled sync runs. No emails are sent, labeled or marked read by the scanner. The scan accesses message headers and MIME body fields. It does not fetch attachment IDs. The browser receives transient message text for classification. The save path stores approved fields, message IDs, dates, event labels and review marks. Never log HTTP bodies, tokens or uploaded messages. No raw mail is required to deploy this project.
 

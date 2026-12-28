@@ -1,3 +1,5 @@
+import { useAlerts, ReminderTools } from "./Alerts";
+import { saveCalendar } from "./calendar";
 import React, { useEffect, useState, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -270,6 +272,7 @@ function App() {
     filter(defaultFilters);
     show("All");
   }
+  const alerts = useAlerts(state?.tasks, clock);
   if (!state)
     return (
       <div className="landing">
@@ -296,7 +299,9 @@ function App() {
         ) : state === null ? (
           <>
             <p>
-              Track applications, review email updates and follow up on time.
+              {new URLSearchParams(location.search).get("gmail") === "mismatch"
+                ? "Gmail was not connected. Sign in again and choose the same Google account."
+                : "Track applications, review email updates and follow up on time."}
             </p>
             <a className="primary button" href="/oauth2/authorization/career">
               Sign in or create an account
@@ -478,6 +483,15 @@ function App() {
             {j.company} · {relative(t.due)}, {time(t.due)}
           </span>
         </button>
+        {!t.done && (
+          <button
+            aria-label={"Download calendar event for " + t.title}
+            title="Download calendar event"
+            onClick={() => saveCalendar([t])}
+          >
+            <CalendarDays />
+          </button>
+        )}
         <button
           aria-label="Delete reminder"
           onClick={() =>
@@ -1025,17 +1039,20 @@ function App() {
             )}
           </>
         ) : page === 1 ? (
-          <div className="list">
-            {tasks.length ? (
-              tasks.map(taskRow)
-            ) : (
-              <div className="empty">
-                <CalendarClock />
-                <h2>No reminders yet</h2>
-                <p>Set a follow-up for a saved or active job.</p>
-              </div>
-            )}
-          </div>
+          <>
+            <ReminderTools tasks={tasks} alerts={alerts} />
+            <div className="list">
+              {tasks.length ? (
+                tasks.map(taskRow)
+              ) : (
+                <div className="empty">
+                  <CalendarClock />
+                  <h2>No reminders yet</h2>
+                  <p>Set a follow-up for a saved or active job.</p>
+                </div>
+              )}
+            </div>
+          </>
         ) : page === 3 ? (
           <Compare jobs={s.jobs.filter((j) => !j.archived)} details={details} />
         ) : page === 4 ? (
@@ -1616,9 +1633,55 @@ function App() {
           {modal === "Settings" && (
             <div className="stack">
               <h3>{s.name}</h3>
+              {!db.demo && s.gmailEnabled && (
+                <section className="stack">
+                  <h3>Gmail access</h3>
+                  <p>
+                    Optional read-only access covers your mailbox. Only scan
+                    when you choose. Use the same Google account you used to
+                    sign in. Disconnecting removes this session’s access. You
+                    can also revoke access in Google Account settings.
+                  </p>
+                  {s.gmailConnected ? (
+                    <button
+                      className="control"
+                      disabled={busy}
+                      onClick={() =>
+                        run(db.disconnectGmail, "Gmail disconnected")
+                      }
+                    >
+                      Disconnect Gmail
+                    </button>
+                  ) : (
+                    <button
+                      className="control"
+                      disabled={busy}
+                      onClick={() => run(db.connectGmail, "Opening Google")}
+                    >
+                      Connect Gmail
+                    </button>
+                  )}
+                </section>
+              )}
+              {!db.demo && s.emailAvailable && (
+                <button
+                  className="control"
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      () => db.reminderEmail(!s.emailEnabled),
+                      "Email preference saved",
+                    )
+                  }
+                >
+                  {s.emailEnabled
+                    ? "Disable email reminders"
+                    : "Email me about upcoming reminders"}
+                </button>
+              )}
               {db.hosted ? (
                 <>
-                  <p>CareerOS v0.4 · Signed in with ChatGPT</p>
+                  <p>CareerOS v0.5 · Signed in with ChatGPT</p>
                   <p>
                     Jobs, reminders, practice answers and PDFs sync across your
                     devices. Refresh to see the latest changes. Reminders appear

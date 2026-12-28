@@ -40,6 +40,29 @@ class Gmail {
     record Results(List<Message> messages,String next){}
     static String encode(String value){return URLEncoder.encode(value,StandardCharsets.UTF_8);}
 
+    record Consent(UUID owner,String subject,Instant until) {
+        boolean matches(String issuer,String sub,Instant now){
+            return "https://accounts.google.com".equals(issuer)&&subject.equals(sub)&&now.isBefore(until);
+        }
+    }
+    @PostMapping("/api/inbox/connect")
+    void begin(HttpServletRequest request,OAuth2AuthenticationToken auth){
+        if(!(auth.getPrincipal() instanceof OidcUser u) ||
+            !"https://accounts.google.com".equals(u.getIssuer().toString()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var session=request.getSession();
+        UUID owner=tx.execute(status->workspace.enter(u,session));
+        session.setAttribute("gmail-consent",new Consent(owner,u.getSubject(),Instant.now().plusSeconds(300)));
+    }
+    @DeleteMapping("/api/inbox/connect")
+    void disconnect(HttpServletRequest request,jakarta.servlet.http.HttpServletResponse response,OAuth2AuthenticationToken auth){
+        var session=request.getSession();
+        tx.executeWithoutResult(status->workspace.enter((OidcUser)auth.getPrincipal(),session));
+        session.removeAttribute("gmail-linked");
+        session.removeAttribute("gmail-consent");
+        new HttpSessionOAuth2AuthorizedClientRepository().removeAuthorizedClient("gmail",auth,request,response);
+    }
+
     @PostMapping("/api/inbox/scan")
     ResponseEntity<Results> scan(HttpServletRequest request,OAuth2AuthenticationToken auth,@RequestBody Page input){
         if(input.page==null||input.page.length()>1024)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -47,8 +70,10 @@ class Gmail {
            !"https://accounts.google.com".equals(user.getIssuer().toString()))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         tx.executeWithoutResult(s->workspace.enter(user,request.getSession()));
-        OAuth2AuthorizedClient grant=new HttpSessionOAuth2AuthorizedClientRepository().loadAuthorizedClient("career",auth,request);
-        if(grant==null||!auth.getName().equals(grant.getPrincipalName())||!grant.getAccessToken().getScopes().contains(SCOPE))
+        OAuth2AuthorizedClient grant=new HttpSessionOAuth2AuthorizedClientRepository().loadAuthorizedClient("gmail",auth,request);
+        if(!user.getSubject().equals(request.getSession().getAttribute("gmail-linked"))||
+           grant==null||grant.getAccessToken().getExpiresAt()==null||
+           !grant.getAccessToken().getExpiresAt().isAfter(Instant.now())||!auth.getName().equals(grant.getPrincipalName())||!grant.getAccessToken().getScopes().contains(SCOPE))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         if(!slots.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         try{

@@ -103,6 +103,8 @@ class TrackerTest {
             db.update("insert into reminder(owner,id,job,title,due,done) values(?,gen_random_uuid(),?,'Reminder',now(),true)",owner,job);
             db.update("insert into reminder(owner,id,job,title,due) values(?,gen_random_uuid(),?,'Due',now())",owner,job);
         });
+        assertTrue(db.queryForList("select * from claim_mail()").isEmpty());
+        tx.executeWithoutResult(t->{scope.bind(owner);db.update("update member set mail_from=now()-interval '1 minute'");});
         assertEquals(owner,db.queryForObject("select w from claim_mail()",UUID.class));
         assertTrue(db.queryForList("select * from claim_mail()").isEmpty());
     }
@@ -144,6 +146,18 @@ class TrackerTest {
           scope.bind(owner);
           assertEquals(0,db.queryForObject("select count(*) from job where id=?",Integer.class,job));
         });
+    }
+    @Test void gmailConsentIsShortLivedAndAccountBound(){
+        var now=java.time.Instant.now();
+        var grant=new Gmail.Consent(owner,"abc",now.plusSeconds(300));
+        assertTrue(grant.matches("https://accounts.google.com","abc",now));
+        assertFalse(grant.matches("https://accounts.google.com","xyz",now));
+        assertFalse(grant.matches("https://example.test","abc",now));
+        assertFalse(grant.matches("https://accounts.google.com","abc",now.plusSeconds(300)));
+    }
+    @Test void emailRequiresAConfiguredSenderAndVerifiedAccount() throws Exception {
+        call(put("/api/reminder-email").contentType("application/json").content("true")).andExpect(status().isForbidden());
+        call(put("/api/reminder-email").contentType("application/json").content("false")).andExpect(status().isOk());
     }
     @Test void gmailReadsTextExcludesAttachmentAndOtherHeaders()throws Exception{
         var message=Gmail.parse(new com.fasterxml.jackson.databind.ObjectMapper().readTree("""

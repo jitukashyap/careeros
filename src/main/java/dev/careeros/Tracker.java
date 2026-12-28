@@ -47,12 +47,21 @@ class Tracker {
     Map<String,Object> session(@AuthenticationPrincipal OidcUser user,CsrfToken csrf) {
         return Map.of("signedIn",user!=null,"token",csrf.getToken());
     }
+    @PutMapping("/reminder-email")
+    void preference(@AuthenticationPrincipal OidcUser user,HttpSession session,@RequestBody boolean enabled){
+        UUID owner=workspace.enter(user,session);
+        if(enabled)check(email&&Boolean.TRUE.equals(user.getEmailVerified())&&user.getEmail()!=null,HttpStatus.FORBIDDEN);
+        db.update("update member set mail_from=case when ? then coalesce(mail_from,now()) else null end where owner=?",enabled,owner);
+    }
     @GetMapping("/workspace")
     Map<String,Object> read(@AuthenticationPrincipal OidcUser user,HttpSession session){
         workspace.enter(user,session);
         var state=new LinkedHashMap<String,Object>();
         state.put("name",Optional.ofNullable(user.getFullName()).orElse("My workspace"));
-        state.put("emailEnabled",email&&Boolean.TRUE.equals(user.getEmailVerified())&&user.getEmail()!=null);
+        boolean available=email&&Boolean.TRUE.equals(user.getEmailVerified())&&user.getEmail()!=null;
+        state.put("emailAvailable",available);
+        state.put("emailEnabled",available&&Boolean.TRUE.equals(db.queryForObject("select mail_from is not null from member",Boolean.class)));
+        state.put("gmailConnected",gmail&&user.getSubject().equals(session.getAttribute("gmail-linked")));
         state.put("gmailEnabled",gmail);
         state.put("jobs",db.queryForList("""
           select id,version,company,title,location,mode,salary,url,notes,description,stage,

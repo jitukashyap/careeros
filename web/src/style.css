@@ -1286,3 +1286,8 @@ textarea {
   }
 }
 .legacy{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem;margin:0 0 1rem;background:#eff6ff;color:#1e3a5f;border-radius:.75rem;font-size:1rem}
+.reminderTools{background:white;border:1px solid var(--line);padding:1.25rem;border-radius:1rem;display:grid;gap:1rem;margin:0 0 1rem}
+.reminderTools h2{font-size:1.125rem;margin:0 0 .45rem}
+.reminderTools p{max-width:70ch;margin:0;line-height:1.55;color:#475269;font-size:1rem}
+.reminderTools .tools{flex-wrap:wrap;margin:0}
+.reminderTools .control{min-height:44px;white-space:normal}

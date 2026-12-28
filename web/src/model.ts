@@ -45,6 +45,8 @@ export type Document = {
 };
 export type State = {
   gmailEnabled?: boolean;
+  gmailConnected?: boolean;
+  emailAvailable?: boolean;
   name: string;
   submissions: {
     job: string;
