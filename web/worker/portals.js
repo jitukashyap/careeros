@@ -3,7 +3,7 @@ const boards = [
   ["Lever", "Meesho", "meesho"],
   ["Lever", "Nielsen", "nielsen"],
   ["Ashby", "BJAK", "bjakcareer"],
-  ["Ashby", "Deel", "deel"],
+  ["Ashby", "Ema", "ema"],
   ["Greenhouse", "Glean", "gleanwork"],
   ["Greenhouse", "Cleo", "cleoindia"],
   ["Greenhouse", "Sigmoid", "sigmoid"],
@@ -172,7 +172,9 @@ export async function listings(db) {
       ...info,
       count: listings.length,
     })),
-    jobs: feeds.flatMap((f) => f.listings),
+    jobs: feeds.flatMap((f) =>
+      f.listings.map((x) => ({ ...x, stale: f.status === "stale" })),
+    ),
   };
 }
 export async function serviceCatalog(db, data) {

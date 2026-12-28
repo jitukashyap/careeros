@@ -63,3 +63,37 @@ test("Discovery ranks skill evidence, deduplicates URLs, flags previously tracke
   assert.ok(rows[2].tracked);
   assert.equal(market([a, b], ["Java"]).count, 2);
 });
+test("Machine learning and deep learning work are evidence, learning a new skill is not", () => {
+  const r = fit(
+    "Built machine learning pipelines for recommendations.\nDeveloped deep learning models for text.\nCurrently learning Java",
+    "Machine learning, deep learning, Java",
+  );
+  assert.equal(r.proven.length, 2);
+  assert.equal(r.gaps[0].term, "Java");
+});
+test("An example in the selected résumé ranks ahead of a skills list mention", () => {
+  const a: Posting = {
+    title: "Engineer",
+    description: "Kafka",
+    location: "India",
+    experience: "",
+    posted: "",
+    company: "Example",
+    source: "Lever",
+    url: "https://jobs.lever.co/a",
+    mode: "",
+  };
+  const b = { ...a, url: "https://jobs.lever.co/b", description: "Java" };
+  const ranked = rank(
+    [a, b],
+    [],
+    ["Java", "Kafka"],
+    "",
+    "",
+    "",
+    -1,
+    "Skills: Kafka\nDeveloped a Java service to reconcile payments.",
+  );
+  assert.equal(ranked[0].p, b);
+  assert.deepEqual(ranked[0].demonstrated, ["Java"]);
+});

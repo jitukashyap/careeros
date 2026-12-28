@@ -1,4 +1,5 @@
 import { requirements, hasTerm } from "./coverage.ts";
+import { fit } from "./fit.ts";
 import type { Job } from "./model.ts";
 export type Posting = {
   title: string;
@@ -10,6 +11,7 @@ export type Posting = {
   experience: string;
   mode: string;
   posted: string;
+  stale?: boolean;
 };
 export type Catalog = {
   jobs: Posting[];
@@ -38,7 +40,11 @@ export function rank(
   city: string,
   source: string,
   years: number,
+  cv = "",
 ) {
+  const proof = new Set(
+    cv ? fit(cv, "", skills).proven.map((x) => x.term) : [],
+  );
   const seen = new Set<string>();
   const result = [];
   for (const p of postings) {
@@ -82,16 +88,30 @@ export function rank(
       !tracked &&
       applied.some((j) => same(p.title, j.title) && same(p.company, j.company));
     const matchesTitle = skills.filter((x) => hasTerm(p.title, x));
+    const demonstrated = matched.filter((x) => proof.has(x));
     const points =
+      demonstrated.length * 3 +
       matched.length * 4 +
       matchesTitle.length * 2 +
       (stretch ? -10 : 0) +
       (possible ? -5 : 0) +
       (tracked ? -40 : 0);
-    result.push({ p, matched, stretch, possible, tracked, points, yearsMin });
+    result.push({
+      p,
+      matched,
+      demonstrated,
+      stretch,
+      possible,
+      tracked,
+      points,
+      yearsMin,
+    });
   }
   return result.sort(
-    (a, b) => b.points - a.points || b.p.posted.localeCompare(a.p.posted),
+    (a, b) =>
+      Number(!!a.tracked) - Number(!!b.tracked) ||
+      b.points - a.points ||
+      b.p.posted.localeCompare(a.p.posted),
   );
 }
 export function market(roles: Posting[], terms: string[]) {

@@ -37,3 +37,6 @@ The hosted release passed 17 frontend and Worker tests and a production TypeScri
 
 ## 0.10
 All 34 web and Worker tests passed, along with the hosted artifact and server UI builds. Browser checks at 320 and 390 CSS pixels used synthetic data. Checked the tracker, navigation, Discover filters, profile modal and a comparison with a missing skill, one mention and one project example. Authenticated profile responses, private access and free routing were tested with fixtures. The production service returned employer feed counts. No external model request with a real key was made. No physical handset test or authenticated hosted browser session.
+
+## 0.11
+All 36 tests passed. The new tests distinguish machine learning experience from a learning goal and verify that a project example improves discovery rank. Exercised the generated offline checker in an isolated script environment with no network APIs, including extraction, a missing skill, scoring and clearing. Hosted artifact and server UI checks cover the same web source. This release did not change Java business logic or repeat the PostgreSQL suite.

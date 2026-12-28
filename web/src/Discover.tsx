@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
+import { fit } from "./fit";
 import { hosted } from "./store";
 import { feed } from "./rolesFeed";
 import { requirements, pdfText } from "./coverage";
@@ -11,6 +12,8 @@ export const defaultSearch = {
   skills: defaultInterest,
   source: "",
   years: 3,
+  hideStretch: false,
+  hideTracked: true,
 };
 type Search = typeof defaultSearch;
 export function Discover({
@@ -23,13 +26,14 @@ export function Discover({
   change,
 }: {
   applied: Job[];
-  compare: (p: Posting) => void;
+  compare: (p: Posting, cv?: { name: string; text: string }) => void;
   save: (p: Posting) => void;
   busy: boolean;
   offline: boolean;
   query: Search;
   change: (q: Search) => void;
 }) {
+  const [cv, remember] = useState<{ name: string; text: string }>();
   const [catalog, load] = useState<Catalog>({ jobs: [], feeds: [] }),
     [loading, wait] = useState(false),
     [message, note] = useState(""),
@@ -71,8 +75,25 @@ export function Discover({
         city,
         source,
         years,
+        cv?.text,
+      ).filter(
+        (x) =>
+          (!query.hideStretch || !x.stretch) &&
+          (!query.hideTracked || !x.tracked),
       ),
-    [catalog, applied, query],
+    [catalog, applied, query, cv],
+  );
+  const visible = useMemo(
+    () =>
+      ranked
+        .slice(0, limit)
+        .map((row) => ({
+          ...row,
+          report: cv
+            ? fit(cv.text, row.p.title + "\n" + row.p.description)
+            : undefined,
+        })),
+    [ranked, limit, cv],
   );
   const words = encodeURIComponent(roles.split(",")[0] || "Software Engineer"),
     where = encodeURIComponent(city || "India");
@@ -149,7 +170,7 @@ export function Discover({
         </div>
         <div className="actions">
           <label className="fileDrop">
-            Use skills from a PDF
+            Rank with a résumé PDF
             <input
               type="file"
               accept=".pdf"
@@ -159,7 +180,9 @@ export function Discover({
                 if (!f) return;
                 read("Reading locally…");
                 try {
-                  const found = requirements(await pdfText(f));
+                  const text = await pdfText(f);
+                  remember({ name: f.name, text });
+                  const found = requirements(text);
                   if (found.length)
                     set({ skills: found.slice(0, 50).join(", ") });
                   read(
@@ -173,7 +196,14 @@ export function Discover({
               }}
             />
           </label>
-          <button className="control" onClick={() => set(defaultSearch)}>
+          <button
+            className="control"
+            onClick={() => {
+              remember(undefined);
+              read("");
+              set(defaultSearch);
+            }}
+          >
             Reset
           </button>
           {hosted && (
@@ -187,13 +217,35 @@ export function Discover({
           )}
         </div>
         <div role="status">
-          {reading || message || (loading ? "Checking employer boards…" : "")}
+          {reading} {message} {loading ? "Checking employer boards…" : ""}
+          {cv && (
+            <p>
+              <b>{cv.name}</b> · Résumé evidence now influences ranking. Compare
+              carries this version forward. Reset clears it.
+            </p>
+          )}
         </div>
         <p>
           Ranked locally by matching skills, title and experience. Previously
           saved roles move down. Check remote eligibility and posting status on
           the original listing.
         </p>
+        <div className="actions">
+          <button
+            className="control"
+            aria-pressed={query.hideStretch}
+            onClick={() => set({ hideStretch: !query.hideStretch })}
+          >
+            {query.hideStretch ? "✓ " : ""}Hide experience stretches
+          </button>
+          <button
+            className="control"
+            aria-pressed={query.hideTracked}
+            onClick={() => set({ hideTracked: !query.hideTracked })}
+          >
+            {query.hideTracked ? "✓ " : ""}Hide tracked jobs
+          </button>
+        </div>
         {!!catalog.feeds.length && (
           <details>
             <summary>
@@ -247,55 +299,77 @@ export function Discover({
         </p>
       )}
       <div className="split">
-        {ranked
-          .slice(0, limit)
-          .map(({ p, matched, stretch, possible, tracked }) => (
-            <article className="pane opportunity" key={p.url}>
-              <div className="eyebrow">
-                {p.source}
-                {p.source === "ASAI" ? " snapshot" : ""} ·{" "}
-                {p.posted ? "Posted " + p.posted : "Posting date unavailable"}
-              </div>
-              <h3>
-                <a href={p.url} target="_blank" rel="noreferrer">
-                  {p.title} <ExternalLink />
-                </a>
-              </h3>
-              <b>{p.company}</b>
-              <p>
-                {[p.location, p.mode, p.experience].filter(Boolean).join(" · ")}
-              </p>
-              <div className="tags">
-                {stretch && <span>Experience stretch</span>}
-                {possible && <span>Possible duplicate</span>}
-                {matched.length ? (
-                  matched.map((x) => <span key={x}>{x}</span>)
-                ) : (
-                  <small>No selected skills found</small>
+        {visible.map(({ p, matched, stretch, possible, tracked, report }) => (
+          <article className="pane opportunity" key={p.url}>
+            <div className="eyebrow">
+              {p.source}
+              {p.stale
+                ? " · stale feed"
+                : p.source === "ASAI"
+                  ? " snapshot"
+                  : ""}{" "}
+              · {p.posted ? "Posted " + p.posted : "Posting date unavailable"}
+            </div>
+            <h3>
+              <a href={p.url} target="_blank" rel="noreferrer">
+                {p.title} <ExternalLink />
+              </a>
+            </h3>
+            <b>{p.company}</b>
+            <p>
+              {[p.location, p.mode, p.experience].filter(Boolean).join(" · ")}
+            </p>
+            <div className="tags">
+              {stretch && <span>Experience stretch</span>}
+              {possible && <span>Possible duplicate</span>}
+              {matched.length ? (
+                matched.map((x) => <span key={x}>{x}</span>)
+              ) : (
+                <small>No selected skills found</small>
+              )}
+            </div>
+            {report && report.score !== null && (
+              <div className="quickFit">
+                <strong>
+                  {report.score}% evidence · {report.focus}
+                </strong>
+                <p>
+                  {report.proven.length} with examples · {report.weak.length}{" "}
+                  mentions · {report.gaps.length} missing
+                </p>
+                {report.gaps.length > 0 && (
+                  <p>
+                    Check first ·{" "}
+                    {report.gaps
+                      .slice(0, 3)
+                      .map((x) => x.term)
+                      .join(", ")}
+                  </p>
                 )}
               </div>
-              <details>
-                <summary>
-                  {p.source === "ASAI" ? "Listed skills" : "Job description"}
-                </summary>
-                <p className="preline">
-                  {p.description || "View the original posting for details."}
-                </p>
-              </details>
-              <div className="actions">
-                <button className="primary" onClick={() => compare(p)}>
-                  Compare résumé
-                </button>
-                <button
-                  className="control"
-                  disabled={busy || !!tracked}
-                  onClick={() => save(p)}
-                >
-                  {tracked ? "Tracked" : "Save job"}
-                </button>
-              </div>
-            </article>
-          ))}
+            )}
+            <details>
+              <summary>
+                {p.source === "ASAI" ? "Listed skills" : "Job description"}
+              </summary>
+              <p className="preline">
+                {p.description || "View the original posting for details."}
+              </p>
+            </details>
+            <div className="actions">
+              <button className="primary" onClick={() => compare(p, cv)}>
+                Compare résumé
+              </button>
+              <button
+                className="control"
+                disabled={busy || !!tracked}
+                onClick={() => save(p)}
+              >
+                {tracked ? "Tracked" : "Save job"}
+              </button>
+            </div>
+          </article>
+        ))}
       </div>
       {limit < ranked.length && (
         <button className="control" onClick={() => more(limit + 12)}>

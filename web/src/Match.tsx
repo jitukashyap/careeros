@@ -22,12 +22,14 @@ export function Match({
   mode,
   change,
   posting,
+  forget,
   shared,
 }: {
   state: State;
   mode: Mode;
   change: (m: Mode) => void;
-  posting?: Posting;
+  posting?: Posting & { cv?: Variant };
+  forget: () => void;
   shared: boolean;
 }) {
   const initial = posting
@@ -36,7 +38,7 @@ export function Match({
   const [description, jd] = useState(initial),
     [terms, setTerms] = useState(requirements(initial).join(", ")),
     [cv, write] = useState(""),
-    [files, load] = useState<Variant[]>([]),
+    [files, load] = useState<Variant[]>(posting?.cv ? [posting.cv] : []),
     [working, wait] = useState(false),
     [msg, note] = useState(""),
     [job, pick] = useState(""),
@@ -230,6 +232,7 @@ export function Match({
                 onClick={() => {
                   reset();
                   load(files.filter((x) => x !== f));
+                  if (f === posting?.cv) forget();
                 }}
               >
                 {f.name} <b>Remove</b>
@@ -267,6 +270,7 @@ export function Match({
               choose("");
               write("");
               load([]);
+              forget();
               pick("");
               label("");
             }}

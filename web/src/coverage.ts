@@ -136,24 +136,30 @@ const concepts = [
   "Prompt engineering",
 ].map((x) => x.split("|"));
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const aliases = new Map(
+  concepts.flatMap((keys) => keys.map((k) => [k.toLowerCase(), keys] as const)),
+);
+const cache = new Map<string, RegExp>();
 export function includes(text: string, keys: string[]) {
   return keys.some((key) => {
     if (key === "Go")
       return /\bGolang\b|\bGo(?=\s*(?:[,/)]|developer|engineer|programming|language|$))/m.test(
         text,
       );
-    return new RegExp(
+    const existing = cache.get(key);
+    if (existing) return existing.test(text);
+    const pattern = new RegExp(
       "(^|[^\\p{L}\\p{N}_])" +
         escape(key).replaceAll(" ", "\\s+") +
         "(?![\\p{L}\\p{N}_])",
       "iu",
-    ).test(text);
+    );
+    if (aliases.has(key.toLowerCase())) cache.set(key, pattern);
+    return pattern.test(text);
   });
 }
 export function hasTerm(text: string, term: string) {
-  const keys = concepts.find((ks) =>
-    ks.some((k) => k.toLowerCase() === term.toLowerCase()),
-  ) ?? [term];
+  const keys = aliases.get(term.toLowerCase()) ?? [term];
   return includes(text, keys);
 }
 export function requirements(text: string) {

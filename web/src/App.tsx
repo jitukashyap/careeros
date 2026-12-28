@@ -158,7 +158,9 @@ function App() {
       community: boolean;
     }>(),
     [mode, switchMode] = useState(initialMode),
-    [listing, chooseListing] = useState<Posting>(),
+    [listing, chooseListing] = useState<
+      Posting & { cv?: { name: string; text: string } }
+    >(),
     [prefs, setPrefs] = useState(defaultSearch);
   function changeMode(m: Mode) {
     switchMode(m);
@@ -1115,9 +1117,9 @@ function App() {
             applied={s.jobs}
             busy={busy}
             offline={mode === "Offline"}
-            compare={(p) => {
+            compare={(p, cv) => {
               go(2);
-              chooseListing(p);
+              chooseListing({ ...p, cv });
             }}
             save={(p) => {
               const { company, title, url, description, location, mode } = p;
@@ -1155,6 +1157,7 @@ function App() {
               mode={mode}
               change={changeMode}
               posting={listing}
+              forget={() => chooseListing(undefined)}
               shared={!!profile?.community}
             />
             <h2 className="libraryTitle">Saved PDFs</h2>
@@ -1502,6 +1505,25 @@ function App() {
                   <p className="note">{job.description}</p>
                 </details>
               )}
+              <button
+                className="control"
+                onClick={() => {
+                  go(2);
+                  chooseListing({
+                    title: job.title,
+                    description: job.description,
+                    location: job.location,
+                    company: job.company,
+                    url: job.url,
+                    posted: "",
+                    mode: job.mode,
+                    experience: "",
+                    source: "Tracker",
+                  });
+                }}
+              >
+                <Scale /> Compare résumé with this role
+              </button>
               <div className="sectionTitle">
                 <b>Submitted résumé</b>
               </div>

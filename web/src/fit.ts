@@ -6,7 +6,7 @@ const optional =
 const mandatory =
   /required|requirements|minimum|must.have|must\b|essential|mandatory|basic qualifications/i;
 const negative =
-  /\b(no (?:prior )?experience (?:in|with)|not familiar with|haven.t used|never used|currently learning|learning|planned to learn)\b/i;
+  /\b(no (?:prior )?experience (?:in|with)|not familiar with|haven.t used|never used|currently learning|(?<!machine )(?<!deep )(?<!reinforcement )learning|planned to learn)\b/i;
 const strip = (s: string) => s.trim().replace(/^[•*\-]+\s*/, "");
 export const jobLines = (s: string) =>
   s
