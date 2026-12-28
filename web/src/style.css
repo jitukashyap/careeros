@@ -1305,3 +1305,7 @@ textarea {
 .libraryTitle{margin:1.75rem 0 1rem;font-size:1.2rem}
 @media(max-width:720px){.matchGrid,.evidence{grid-template-columns:minmax(0,1fr);gap:.35rem}}
 .coach{margin:1rem 0}.feedback{border-left:4px solid var(--primary);background:#f5f6ff;padding:1rem 1.2rem;margin:1rem 0;line-height:1.55}.feedback h3{margin:0}.feedback p{font-size:1rem;color:#303e5a}.feedback small{color:#46536a}.debrief{margin:1rem 0;border-block:1px solid var(--line);padding:1rem 0}.debrief summary{cursor:pointer;color:#3738a9;font-weight:600}.debrief label{display:block;margin-top:1rem}
+.breakdown{display:flex;align-items:center;gap:1rem;justify-content:space-between;padding:.85rem 0;border-bottom:1px solid var(--line);font-size:.96rem}
+.breakdown strong{white-space:nowrap}.breakdown progress{width:40%;margin-left:auto;accent-color:#11877f}.analytics h3{margin:1.4rem 0 .7rem}.analytics p{font-size:.95rem;line-height:1.55}
+.analytics input{display:block;width:100%;font-weight:400;padding:.8rem;border-radius:.55rem;border:1px solid #cdd2e0;margin:.55rem 0 1rem}
+.discover{display:grid;text-align:left;justify-content:start;width:100%;padding:.85rem .35rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.discover small{font-size:.9rem;color:var(--grey)}

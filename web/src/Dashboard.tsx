@@ -1,3 +1,4 @@
+import { Insights } from "./Insights";
 import { Coach, Debrief } from "./Coach";
 import { useState, useEffect } from "react";
 import { type Job, type State, stages } from "./model";
@@ -40,6 +41,7 @@ export function Summary({
   const { roles, companies, wait } = stats(state);
   return (
     <div className="dashboard">
+      <Insights state={state} details={details} />
       <section className="pane">
         <h2>
           <ChartNoAxesColumn /> Application stages

@@ -26,3 +26,7 @@ The hosted release passed 17 frontend and Worker tests and a production TypeScri
 ## Version 0.7
 
 23 frontend and Worker tests passed. Added tests for question-specific feedback, missing personal contribution, follow-up selection and duration hints.
+
+## Version 0.8
+
+25 frontend and Worker tests passed. Added tests for stage deduplication, missing dates, closed roles, skill counts and saved role filtering.
