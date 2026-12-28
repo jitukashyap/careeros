@@ -1,1 +1,83 @@
-# careeros
+# CareerOS Core · inbox pilot 0.3.0
+
+One Spring Boot 3.5 application serves a React 19 / TypeScript tracker. Each authenticated user gets their own workspace at the same origin. This is pilot code, with a second local-only demo build for design review. Use fictional data during evaluation.
+
+## What changed in 0.3
+
+Open Compare to see requirements, location, salary and progress for two roles. Edit the description to fill in requirements a receipt omitted. Practice offers five prompts per role, using the role title, employer and an extract from the description. Save drafts before switching jobs. Insights counts current stages and highlights up to seven follow-ups for roles waiting at least a week. The speaking-time estimate assumes 130 words per minute. No model receives application data.
+
+The repository has three execution modes. The Spring service is for testing individual OIDC accounts. The local browser build uses IndexedDB and no network sync. The separate private hosted pilot uses an owner-only Worker and a scheduled mailbox reader. Only its normalized mailbox records travel between devices. Local user edits, tasks, practice answers, hidden entries and files remain in the current browser. Do not use shared browser profiles. A manual refresh reads the latest stored mailbox results. The scheduled job checks for new messages while the site is closed.
+
+New records are added automatically. A subsequent employer decision appears for review without closing an existing job or changing reminders. Different role names, aliases, absent titles, repeated attempts and digest emails may need correction. Review flags are prompts for the user, not a guarantee of correct classification.
+
+## Quick start
+
+### Local browser demo
+
+With Node 24, run the following from this folder.
+
+    cd web
+    npm ci
+    npm test
+    npm run local
+    npm exec -- vite preview --host 127.0.0.1
+
+Visit the local URL printed by Vite. This build starts empty. Import a CareerOS inbox HTML or JSON file or one or more downloaded .eml messages. Select the rows to save. The browser reads files locally, without executing imported HTML. Anyone using the same browser profile and origin can see this local workspace. Do not use a shared browser. Clearing local data will not remove downloaded files. The local version has no live connection to a mailbox.
+
+### Full app on a development machine
+
+Requires Bash, curl, Docker Compose v2, JDK 21, Maven 3.9 and Node 22.12+ or 24. Run from the extracted root folder.
+
+    bash local.sh
+
+The script starts a local PostgreSQL instance and Keycloak realm, waits for discovery, builds the server UI and Java archive, and runs it on the host. Visit http://localhost:8080, choose sign in, then register a local test account. A new workspace is empty. The identity provider uses http://localhost:8180. Use localhost consistently for the redirect. After stopping Java, use docker compose stop to preserve the volumes. Local credentials and HTTP cookies are strictly for development. The local launch script skips the database tests to avoid adding fixtures to your workspace.
+
+### Other environments
+
+Configure DB_URL (PostgreSQL JDBC URL), DB_PASSWORD (career_app), DB_MIGRATOR and DB_MIGRATOR_PASSWORD. The runtime must be a non-owner role named career_app with no elevated privileges or schema creation rights. Create it before migration. Use a dedicated database and schema owner for migrations. Keep the public schema closed to untrusted writers. Use separate migration jobs and disable runtime Flyway for production so the app does not hold elevated credentials.
+
+Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.3.0.jar. Run tests separately against an isolated database.
+
+Optional SMTP is disabled by default. With approved delivery settings, configure CAREER_EMAIL=true, CAREER_FROM, SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD. Use a verified sign-in email and a STARTTLS relay. The scheduler polls every 30 seconds. Mail is generic and only sent to the verified account address. Enabling this pilot switch affects all verified accounts. Add per-user consent before enabling it beyond local experiments. In-app due items remain visible without SMTP.
+
+## Release-one model
+
+- Save a job with title and company. A link needs no description. Salary is free text so people can include a currency, pay period and range. The application date is optional. Each card represents one opportunity or attempt. Create a separate card for reapplication.
+- Use board, list, search, filters, sort, menu actions or drag-and-drop. Closed and archived records are available from the status selector. Closing or archiving marks open reminders complete. Reopening does not reactivate them.
+- Add PDFs under Résumés. Every upload is a new immutable version. To record what went out, open the job, attach the exact résumé and confirm. No application is sent. One file is sealed per submission. Job edits cannot replace the file or rewrite the original snapshot. Explicit job deletion removes that history and unlocks any otherwise unused PDF.
+- Reminders support scheduling, completing, reopening, editing the time and deleting. Dates render in the viewer's local zone. The due indicator refreshes every 30 seconds. Settings provides a ZIP export with JSON and PDFs. Account deletion removes this application's live data and invalidates access to that workspace. It does not delete the identity provider's account or historical backups.
+- The implementation deliberately excludes job scraping, automatic applications, generative AI, billing and team access.
+
+## Data and security
+
+The authenticated server session pins the workspace UUID returned at OIDC login. A deleted workspace cannot be reused through a stale session. Transactions bind tenant context locally. PostgreSQL row-level policies and composite foreign keys constrain the runtime role. An advisory lock serializes writes in a small personal workspace. A trigger increments job versions and records every initial or changed stage, including SQL updates. A separate sealed row captures the submitted record and links the immutable PDF. The application has no direct write grants on submissions or history. Table-owner privileges are limited to trusted schema code. Runtime isolation depends on trusted application SQL and validated OIDC identity.
+
+Small PDFs live inside PostgreSQL in this pilot to permit a single transactional backup and erasure path. The current limits are 3 MiB per PDF, 20 PDFs, 500 roles and 2,000 reminders per account. Use separate private object storage with exact version references, content scanning and retention controls before scaling. The current signature check and attachment-only download are not malware scanning.
+
+## Checks
+
+The backend test suite inserts synthetic data. Use an empty disposable database owned by the configured test migrator with career_app already present. Do not point tests at shared accounts. Run mvn test after supplying DB_URL, DB_PASSWORD, DB_MIGRATOR, DB_MIGRATOR_PASSWORD. Tests use a mock OIDC principal and real PostgreSQL. The optional check-restore.sh expects a local disposable database named tracker, PostgreSQL CLI tools and a local bootstrap administrator with PGHOST=127.0.0.1, PGPORT and PGUSER set. It restores into a new temporary database, compares seven tables, then removes the temporary copy. See VERIFICATION.md.
+
+## Before public registration
+
+Run the full managed-login flow, authenticated browser tests, accessibility and phone testing, supported-country privacy review and retention enforcement. Add account-deletion reauthentication, abuse protection, upload scanning, per-user mail controls, retry reconciliation, session and security monitoring, private export-at-scale and deletion replay after restores. Limit or prune receipts and page larger workspaces. Audit dependencies and deployment secrets. Do not expose the sample Docker setup to the internet.
+
+
+## Scan Gmail in the server build
+
+Enable the Gmail API in a Google Cloud project, configure an OAuth web client and register the callback above. For a private pilot, set test users and request the read-only Gmail scope. Use SPRING_PROFILES_ACTIVE=gmail, OIDC_ISSUER=https://accounts.google.com, OIDC_ID and OIDC_SECRET, plus the normal database settings. Never put client secrets in the React project. See the [Gmail API scope list](https://developers.google.com/workspace/gmail/api/auth/scopes) and [message search](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list).
+
+The Gmail profile requests mailbox permission at login for all users of that profile. Only use this profile for an informed test group. The default server profile keeps ordinary OIDC login. For public use separate permission from sign-in, add revocation controls, complete applicable reviews and verify consent, expiration and account switching end to end. A read-only Gmail token has broader access than just application emails. Tokens live in the server session. Sign out and sign in again if the grant expires.
+
+Choose Import from email, then Scan Gmail. The server searches the last 90 days on demand and returns up to 25 messages per page. Load older pages before editing the review list. No scheduled sync runs. No emails are sent, labeled or marked read by the scanner. The scan accesses message headers and MIME body fields. It does not fetch attachment IDs. The browser receives transient message text for classification. The save path stores approved fields, message IDs, dates, event labels and review marks. Never log HTTP bodies, tokens or uploaded messages. No raw mail is required to deploy this project.
+
+The parser uses English language patterns. A viewed notice is not an interview. Invitations may be old, automated or already completed. Notifications without an explicit applied date keep that date empty. Click the date or an email link to review a Gmail message in the first signed-in account. EML files use a local fingerprint and cannot deep link. Do not mix imports from different sources without reviewing matches. A separate posting, repeated submission or application digest may require a manual correction. A rejection can be matched to an existing employer and title only after review. Verify the proposed stage before importing. Manual changes can be made in job details.
+
+Browser batches use a single IndexedDB transaction. Server imports issue one version-checked write per selected job. If a write fails midway, reload and scan again to skip the saved rows. Duplicate detection is client-side and does not guarantee uniqueness across simultaneous imports from two tabs. A new scan can still surface a deleted application while its confirmation remains in Gmail.
+
+
+## Private deployment adapter
+
+The hosted adapter is separate from the Spring API. Its service endpoint relies on a private authenticated gateway, an owner-only audience, stripped service credentials and trusted visitor headers. Do not expose it on a public origin. Hosting identifiers, real data and credentials are excluded from this portable archive. The hosted build command needs a site-specific .openai/hosting.json with a DB binding and a TRACKER_OWNER runtime secret. Use the local build or the Spring deployment instructions above elsewhere.
+
+The scheduled mailbox reader checks for paused status, searches Gmail with overlap, writes only structured records, and verifies the resulting count through a second request. Message IDs are unique. It never sends, labels or deletes Gmail messages. Erasing synced records pauses intake and clears this device. Resuming can reimport recent receipts. Existing downloads, exports and other browsers can retain copies. The hosted service does not supply per-visitor Gmail account authorization. Keep it private.

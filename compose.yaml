@@ -1,0 +1,22 @@
+name: careeros-local
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports: ["127.0.0.1:55432:5432"]
+    environment:
+      POSTGRES_USER: dev_owner
+      POSTGRES_DB: tracker
+      POSTGRES_PASSWORD: development-only
+    volumes:
+      - ./dev/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+      - trackerdata:/var/lib/postgresql/data
+  login:
+    image: quay.io/keycloak/keycloak:26.3.5
+    command: ["start-dev","--http-port=8180","--import-realm"]
+    ports: ["127.0.0.1:8180:8180"]
+    volumes:
+      - ./dev/realm.json:/opt/keycloak/data/import/career-local-realm.json:ro
+      - identities:/opt/keycloak/data
+volumes:
+  trackerdata: {}
+  identities: {}

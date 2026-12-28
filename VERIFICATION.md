@@ -1,0 +1,12 @@
+# Verification record
+
+- React demo and server-mode TypeScript builds succeeded. Fourteen frontend and Worker tests passed for state transitions, stale edits, submission snapshots, closure, link handling, importing, review matching, replay, filtering, EML extraction and mixed sample migration, private inbox authorization, pause and erasure, suggested stage changes and idempotent sync.
+- In a browser, created a synthetic job, refreshed, opened its saved history, scheduled a follow-up and verified that the reminder appeared. Visual inspection was desktop only.
+- Spring Boot archive built on Java 21. Nine backend tests passed with PostgreSQL 16.2, Flyway, a separate restricted runtime role and a one-connection application pool. Coverage includes retry receipts, stale writes, stage events, sealed attachments, account deletion, cross-owner visibility, CSRF, reminder closure and claiming, direct stage updates, permission boundaries for email references and parsing a synthetic Gmail payload.
+- A fresh database was restored with pg_dump and pg_restore. Ordered row JSON matched for member, job, resume, submission, timeline, reminder and receipt. This only exercised synthetic data in an isolated local cluster.
+- Docker Compose and real browser OIDC login were not exercised in the build environment. Neither SMTP delivery nor public production deployment, penetration testing, disaster recovery or user usability testing was performed. No external messages were sent.
+
+The local import dialog was opened in the managed browser. File ingestion and duplicate handling were checked programmatically. The optional Google profile has not been exercised with live OAuth or real API calls. The mailbox review that produced the separate private tracker used the connected mailbox directly.
+
+
+The Worker bundle was deployed privately. Its service updater wrote the initial mailbox-derived records and confirmed totals through a second request. A service-only call to the visitor mailbox was denied. The owner read and browser merge were exercised locally against the built Worker and SQLite. The local browser preview was used to open comparison, insights and practice, enter a synthetic answer, save and navigate questions. Hosted visitor login was not exercised. A linked background task was enabled but its first scheduled run had not occurred at verification time.

@@ -1,0 +1,16 @@
+{
+ "realm": "career-local",
+ "enabled": true,
+ "registrationAllowed": true,
+ "loginWithEmailAllowed":true,
+ "clients": [{
+  "clientId":"career",
+  "secret":"local-development-client",
+  "enabled":true,
+  "protocol":"openid-connect",
+  "standardFlowEnabled":true,
+  "directAccessGrantsEnabled":false,
+  "publicClient":false,
+  "redirectUris":["http://localhost:8080/login/oauth2/code/career"]
+ }]
+}

@@ -1,0 +1,33 @@
+import { readFile, writeFile, cp, mkdir, readdir, rm } from "node:fs/promises";
+const root = "dist";
+const html = await readFile(root + "/index.html", "utf8");
+const assets = {
+  "/": ["text/html; charset=utf-8", html],
+  "/index.html": ["text/html; charset=utf-8", html],
+};
+for (const file of await readdir(root + "/assets")) {
+  const type = file.endsWith(".js")
+    ? "application/javascript"
+    : file.endsWith(".css")
+      ? "text/css"
+      : "font/woff2";
+  assets["/assets/" + file] = [
+    type,
+    await readFile(
+      root + "/assets/" + file,
+      type === "font/woff2" ? "base64" : "utf8",
+    ),
+  ];
+}
+const code = await readFile("worker/index.js", "utf8");
+await mkdir(root + "/server", { recursive: true });
+await writeFile(
+  root + "/server/index.js",
+  code + "\nexport default handler(" + JSON.stringify(assets) + ");\n",
+);
+await cp(".openai/hosting.json", root + "/.openai/hosting.json", {
+  recursive: true,
+});
+await cp("drizzle", root + "/drizzle", { recursive: true });
+await rm(root + "/assets", { recursive: true });
+await rm(root + "/index.html");
