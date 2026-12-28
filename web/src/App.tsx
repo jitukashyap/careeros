@@ -1,5 +1,6 @@
 import { useAlerts, ReminderTools } from "./Alerts";
 import { saveCalendar } from "./calendar";
+import { Match } from "./Match";
 import React, { useEffect, useState, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -1065,50 +1066,56 @@ function App() {
         ) : page === 5 ? (
           <Summary state={s} details={details} follow={newTask} />
         ) : (
-          <div className="list">
-            {s.docs.length ? (
-              s.docs.map((d) => (
-                <div className="entry" key={d.id}>
-                  <FileText />
-                  <div className="grow">
-                    <strong>{d.name}</strong>
-                    <span>
-                      {Math.ceil(d.size / 1024)} KB · {displayDate(d.created)} ·{" "}
-                      {s.jobs.filter((j) => j.resume === d.id).length} attached
-                    </span>
+          <>
+            {" "}
+            <Match state={s} />
+            <h2 className="libraryTitle">Saved PDFs</h2>
+            <div className="list">
+              {s.docs.length ? (
+                s.docs.map((d) => (
+                  <div className="entry" key={d.id}>
+                    <FileText />
+                    <div className="grow">
+                      <strong>{d.name}</strong>
+                      <span>
+                        {Math.ceil(d.size / 1024)} KB · {displayDate(d.created)}{" "}
+                        · {s.jobs.filter((j) => j.resume === d.id).length}{" "}
+                        attached
+                      </span>
+                    </div>
+                    <button
+                      aria-label="Download PDF"
+                      onClick={() =>
+                        run(() => db.getFile(d.id, d.name), "Downloaded")
+                      }
+                    >
+                      <Download />
+                    </button>
+                    <button
+                      aria-label="Delete PDF"
+                      onClick={() =>
+                        request(
+                          "Delete résumé",
+                          "Only unattached files may be removed.",
+                          () => db.remove("files", d.id),
+                        )
+                      }
+                    >
+                      <Trash2 />
+                    </button>
                   </div>
-                  <button
-                    aria-label="Download PDF"
-                    onClick={() =>
-                      run(() => db.getFile(d.id, d.name), "Downloaded")
-                    }
-                  >
-                    <Download />
-                  </button>
-                  <button
-                    aria-label="Delete PDF"
-                    onClick={() =>
-                      request(
-                        "Delete résumé",
-                        "Only unattached files may be removed.",
-                        () => db.remove("files", d.id),
-                      )
-                    }
-                  >
-                    <Trash2 />
-                  </button>
+                ))
+              ) : (
+                <div className="empty">
+                  <FileText />
+                  <h2>No résumés yet</h2>
+                  <p>
+                    Upload a PDF up to 3 MB. Each upload creates a new version.
+                  </p>
                 </div>
-              ))
-            ) : (
-              <div className="empty">
-                <FileText />
-                <h2>No résumés yet</h2>
-                <p>
-                  Upload a PDF up to 3 MB. Each upload creates a new version.
-                </p>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          </>
         )}
       </main>
       {modal && (
@@ -1681,7 +1688,7 @@ function App() {
               )}
               {db.hosted ? (
                 <>
-                  <p>CareerOS v0.5 · Signed in with ChatGPT</p>
+                  <p>CareerOS v0.6 · Signed in with ChatGPT</p>
                   <p>
                     Jobs, reminders, practice answers and PDFs sync across your
                     devices. Refresh to see the latest changes. Reminders appear

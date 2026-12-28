@@ -6,11 +6,12 @@ const assets = {
   "/index.html": ["text/html; charset=utf-8", html],
 };
 for (const file of await readdir(root + "/assets")) {
-  const type = file.endsWith(".js")
-    ? "application/javascript"
-    : file.endsWith(".css")
-      ? "text/css"
-      : "font/woff2";
+  const type =
+    file.endsWith(".js") || file.endsWith(".mjs")
+      ? "application/javascript"
+      : file.endsWith(".css")
+        ? "text/css"
+        : "font/woff2";
   assets["/assets/" + file] = [
     type,
     await readFile(

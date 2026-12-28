@@ -18,3 +18,7 @@ The hosted release passed 17 frontend and Worker tests and a production TypeScri
 ## Reminders and connections 0.5
 
 19 frontend and Worker tests passed. A browser download was observed using a synthetic follow-up. Eleven Spring tests passed with PostgreSQL, including consent identity and expiration checks, delivery preference checks and reminder claims. The database restore matched seven tables. No real Google authorization, mail delivery or calendar import was attempted.
+
+## Version 0.6
+
+21 frontend and Worker tests passed and the hosted build succeeded. Browser testing with synthetic pasted text matched three of four skills, recognized K8s and identified missing Kafka. PDF text extraction was checked separately against synthetic input. No private document was submitted to an external service.

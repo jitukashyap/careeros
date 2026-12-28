@@ -1291,3 +1291,16 @@ textarea {
 .reminderTools p{max-width:70ch;margin:0;line-height:1.55;color:#475269;font-size:1rem}
 .reminderTools .tools{flex-wrap:wrap;margin:0}
 .reminderTools .control{min-height:44px;white-space:normal}
+.match h2{display:flex;align-items:center;gap:.5rem;font-size:1.23rem}
+.match p,.matchResult{line-height:1.6;color:#485268}
+.matchGrid,.evidence{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.2rem}
+.match label{display:block;font-weight:600;font-size:.94rem;margin-top:1rem}
+.match textarea,.match select{width:100%;min-width:0;display:block;margin:.5rem 0;padding:.75rem;line-height:1.55;border:1px solid #cdd2e0;border-radius:.55rem;background:#fcfcff;font-size:1rem;font-weight:400;resize:vertical}
+.match .link{cursor:pointer;text-decoration:underline}
+.match .link:focus-within{outline:2px solid var(--primary)}
+.match .tools{margin:1rem 0 0;flex-wrap:wrap}
+.matchResult{border-top:1px solid var(--line);margin-top:1.25rem;padding-top:1.25rem}
+.match progress{width:100%;accent-color:var(--primary)}
+.evidence{grid-template-columns:minmax(7rem,20%) 1fr;overflow-wrap:anywhere;padding:.7rem 0;border-bottom:1px solid var(--line)}
+.libraryTitle{margin:1.75rem 0 1rem;font-size:1.2rem}
+@media(max-width:720px){.matchGrid,.evidence{grid-template-columns:minmax(0,1fr);gap:.35rem}}

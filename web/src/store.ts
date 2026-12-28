@@ -184,7 +184,7 @@ function download(b: Blob, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
-const fileData = async (id: string) =>
+export const fileData = async (id: string) =>
   hosted
     ? (await request("files/" + id)).blob()
     : demo
