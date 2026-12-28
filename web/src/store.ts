@@ -234,6 +234,8 @@ export async function scanGmail(
 }
 
 export async function pullMailbox(): Promise<SyncInfo> {
+  // Capture before fetching mail so erasure invalidates an in-flight refresh.
+  const snapshot = await readCloud();
   const r = await fetch("/sync/mail", {
     cache: "no-store",
     signal: AbortSignal.timeout(20000),
@@ -247,7 +249,7 @@ export async function pullMailbox(): Promise<SyncInfo> {
   const rows = data.rows.flatMap((x: unknown) =>
     parseInbox(JSON.stringify([x])),
   );
-  await local((s) => mergeMailbox(s, rows));
+  await mutate((s) => mergeMailbox(s, rows), snapshot);
   const { checked, paused, groups, messages } = data;
   return { checked, paused, groups, messages };
 }
@@ -258,7 +260,6 @@ export async function syncSettings(action: "pause" | "resume" | "erase") {
     body: JSON.stringify({ action }),
   });
   if (!r.ok) throw Error("Could not change Gmail updates.");
-  if (action === "erase") await reset();
 }
 
 export async function legacySummary() {

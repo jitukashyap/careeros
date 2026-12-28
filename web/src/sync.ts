@@ -9,10 +9,22 @@ export type SyncInfo = {
 export type MailStore = State & { excluded?: string[] };
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 export function mergeMailbox(s: MailStore, rows: Candidate[]) {
-  const seen = new Set([
-    ...(s.excluded || []),
-    ...s.jobs.flatMap((j) => evidence(j).map((e) => e.id)),
-  ]);
+  const hidden = new Set(s.excluded ?? []);
+  const seen = new Set(hidden);
+  const index = new Map<string, Map<string, Job>>();
+  const byMessage = new Map<string, Job>();
+  const key = (j: { company: string; title: string }) =>
+    JSON.stringify([norm(j.company), norm(j.title)]);
+  function register(job: Job) {
+    const group = index.get(key(job)) ?? new Map<string, Job>();
+    group.set(job.id, job);
+    index.set(key(job), group);
+    for (const e of evidence(job)) {
+      byMessage.set(e.id, job);
+      seen.add(e.id);
+    }
+  }
+  s.jobs.forEach(register);
   let added = 0,
     updated = 0;
   const sorted = rows
@@ -21,15 +33,13 @@ export function mergeMailbox(s: MailStore, rows: Candidate[]) {
   for (const row of sorted) {
     const fresh = row.events.filter((e) => !seen.has(e.id));
     if (!fresh.length) continue;
-    if (row.events.some((e) => s.excluded?.includes(e.id))) continue;
-    const matches = s.jobs.filter(
-      (j) =>
-        norm(j.company) === norm(row.company) &&
-        norm(j.title) === norm(row.title),
-    );
-    const hasLink = s.jobs.some((j) =>
-      evidence(j).some((e) => row.events.some((f) => e.id === f.id)),
-    );
+    if (row.events.some((e) => hidden.has(e.id))) continue;
+    const matches = [...(index.get(key(row))?.values() ?? [])];
+    const linked = [
+      ...new Set(
+        row.events.map((e) => byMessage.get(e.id)).filter((x): x is Job => !!x),
+      ),
+    ];
     const isResponse = fresh.some((e) =>
       /invited|rejected|viewed|requested|reminder|offer|review|feedback/i.test(
         e.kind,
@@ -49,7 +59,10 @@ export function mergeMailbox(s: MailStore, rows: Candidate[]) {
       (!row.location ||
         !matches[0].location ||
         norm(row.location) === norm(matches[0].location));
-    const [choice] = plan([row], hasLink || safeMatch ? s.jobs : []);
+    const [choice] = plan(
+      [row],
+      linked.length ? linked : safeMatch ? matches : [],
+    );
     if (!choice) continue;
     const j = choice.job;
     if (j.version) {
@@ -76,7 +89,7 @@ export function mergeMailbox(s: MailStore, rows: Candidate[]) {
       added++;
     }
     applyJob(s, j);
-    fresh.forEach((e) => seen.add(e.id));
+    register(s.jobs[0]);
   }
   return { added, updated };
 }

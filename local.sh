@@ -9,7 +9,7 @@ export SERVER_ADDRESS=127.0.0.1
 for n in {1..90}; do
   if curl -fs "$OIDC_ISSUER/.well-known/openid-configuration" >/dev/null; then
     ./build.sh -DskipTests
-    exec java -jar target/careeros-0.8.0.jar
+    exec java -jar target/careeros-0.9.0.jar
   fi
   sleep 2
 done

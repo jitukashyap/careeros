@@ -71,3 +71,14 @@ test("different attempts stay distinct, questions reflect role and insights excl
   assert.match(qs[1], /Kubernetes/);
   assert.match(qs[2], /load/);
 });
+test("A batch of 500 unique applications replays without duplicates", () => {
+  const s = empty();
+  const batch = Array.from({ length: 500 }, (_, i) => ({
+    ...base,
+    company: "Sample " + i,
+    events: [{ ...base.events[0], id: (20000000000000 + i).toString(16) }],
+  }));
+  assert.equal(mergeMailbox(s, batch).added, 500);
+  assert.equal(mergeMailbox(s, batch).added, 0);
+  assert.equal(s.jobs.length, 500);
+});

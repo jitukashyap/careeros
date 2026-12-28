@@ -30,3 +30,7 @@ The hosted release passed 17 frontend and Worker tests and a production TypeScri
 ## Version 0.8
 
 25 frontend and Worker tests passed. Added tests for stage deduplication, missing dates, closed roles, skill counts and saved role filtering.
+
+## Version 0.9
+
+28 frontend and Worker tests and 11 Spring tests passed. Tested a fresh frontend install and a Java 21 production package with synthetic PostgreSQL data. Seven tables matched after local backup and restore. The npm audit reported no known findings in this lockfile. In three local runs on 500 synthetic applications the merge function took 293–344 ms before indexing and 16–37 ms after indexing. These are local timings, not production load tests. No real inbox data was used in the test suite.

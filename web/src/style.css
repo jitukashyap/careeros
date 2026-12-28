@@ -1309,3 +1309,17 @@ textarea {
 .breakdown strong{white-space:nowrap}.breakdown progress{width:40%;margin-left:auto;accent-color:#11877f}.analytics h3{margin:1.4rem 0 .7rem}.analytics p{font-size:.95rem;line-height:1.55}
 .analytics input{display:block;width:100%;font-weight:400;padding:.8rem;border-radius:.55rem;border:1px solid #cdd2e0;margin:.55rem 0 1rem}
 .discover{display:grid;text-align:left;justify-content:start;width:100%;padding:.85rem .35rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.discover small{font-size:.9rem;color:var(--grey)}
+@media(max-width:600px){
+ .top .preview{display:none}
+ .match .tools>.control,.reminderTools .tools>.control{min-height:44px;padding:.6rem .7rem;height:auto}
+ .match select,.rolepicker select,.practice textarea,.fields input,.match textarea{font-size:1rem}
+ .pageTitle{flex-wrap:wrap;gap:.65rem}
+ .questionNav{flex-wrap:wrap}
+ .analytics .breakdown{gap:.5rem}
+ .analytics .breakdown span{overflow-wrap:anywhere}
+ .entry .grow{min-width:0;overflow-wrap:anywhere}
+ .entry button:not(.grow){flex-shrink:0}
+ .top nav button{min-height:48px}
+}
+:focus-visible{outline:3px solid #555acf;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

@@ -31,8 +31,8 @@ export async function request(path: string, init: RequestInit = {}) {
 export async function readCloud(): Promise<Snapshot> {
   return (await request("workspace")).json();
 }
-export async function mutate<T>(fn: (s: Local) => T) {
-  const { revision, state } = await readCloud();
+export async function mutate<T>(fn: (s: Local) => T, snapshot?: Snapshot) {
+  const { revision, state } = snapshot ?? (await readCloud());
   const stored = state ?? empty(),
     prior = JSON.stringify(stored);
   const copy: Local = { ...stored, files: {} };

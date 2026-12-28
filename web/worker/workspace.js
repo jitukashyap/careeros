@@ -21,8 +21,45 @@ function validState(s, old, stages) {
     )
       return false;
   }
+  if (
+    s.excluded !== undefined &&
+    (!Array.isArray(s.excluded) ||
+      s.excluded.some((id) => typeof id !== "string"))
+  )
+    return false;
+  for (const job of s.jobs) {
+    if (
+      typeof job.archived !== "boolean" ||
+      !Number.isSafeInteger(job.version) ||
+      !Number.isFinite(Date.parse(job.created)) ||
+      !Number.isFinite(Date.parse(job.updated))
+    )
+      return false;
+    if (job.practice) {
+      if (typeof job.practice !== "string" || job.practice.length > 24000)
+        return false;
+      const answers = JSON.parse(job.practice);
+      if (
+        !answers ||
+        typeof answers !== "object" ||
+        Array.isArray(answers) ||
+        !Object.values(answers).every((a) => typeof a === "string")
+      )
+        return false;
+    }
+    if (job.url && !/^https?:\/\//i.test(job.url)) return false;
+  }
   const jobs = new Map(s.jobs.map((j) => [j.id, j])),
     docs = new Set(s.docs.map((d) => d.id));
+  if (
+    !s.history.every(
+      (h) =>
+        jobs.has(h.job) &&
+        Number.isFinite(Date.parse(h.at)) &&
+        (h.stage === "Saved" || stages.has(h.stage)),
+    )
+  )
+    return false;
   if (
     !s.docs.every(
       (d) =>

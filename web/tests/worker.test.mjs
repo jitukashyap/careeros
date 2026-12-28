@@ -6,6 +6,7 @@ import { handler } from "../worker/index.js";
 function fixture() {
   const d = new DatabaseSync(":memory:");
   d.exec(fs.readFileSync("drizzle/0000_inbox.sql", "utf8"));
+  d.exec(fs.readFileSync("drizzle/0001_workspace.sql", "utf8"));
   const db = {
     prepare(sql) {
       const q = d.prepare(sql);

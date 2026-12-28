@@ -1,4 +1,8 @@
-# CareerOS · private tracker 0.8.0
+# CareerOS · private tracker 0.9.0
+
+## Release 0.9
+
+Stale mailbox merges are rejected after erasure. Erasing synchronized data now clears the mailbox and workspace together and queues PDF removal in the same database transaction. Refreshing a workspace retries pending object cleanup. Screen-reader focus, small-screen controls and reduced motion styles were updated. Keep the personal Worker private. Public registration still requires a separate deployment, connected provider verification, isolation tests with real sign-in and operational readiness checks.
 
 ## Release 0.8
 
@@ -62,7 +66,7 @@ The script starts a local PostgreSQL instance and Keycloak realm, waits for disc
 
 Configure DB_URL (PostgreSQL JDBC URL), DB_PASSWORD (career_app), DB_MIGRATOR and DB_MIGRATOR_PASSWORD. The runtime must be a non-owner role named career_app with no elevated privileges or schema creation rights. Create it before migration. Use a dedicated database and schema owner for migrations. Keep the public schema closed to untrusted writers. Use separate migration jobs and disable runtime Flyway for production so the app does not hold elevated credentials.
 
-Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.8.0.jar. Run tests separately against an isolated database.
+Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.9.0.jar. Run tests separately against an isolated database.
 
 Optional SMTP is disabled by default. With approved delivery settings, configure CAREER_EMAIL=true, CAREER_FROM, SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD. Use a verified sign-in email and a STARTTLS relay. The scheduler polls every 30 seconds. Mail is generic and only sent to the verified account address. Verified users can opt into email under Settings. Only reminders due after the start of the current opt-in period qualify. In-app due items remain visible without SMTP.
 

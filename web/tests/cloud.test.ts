@@ -189,3 +189,44 @@ test("Legacy migration matches Gmail IDs and preserves existing edits across rep
   assert.equal(b.jobs[0].notes, "server");
   assert.equal(b.tasks.length, 1);
 });
+test("Erase invalidates pending inbox merges and removes PDF references", async (t) => {
+  const { call, objects } = fixture();
+  t.mock.method(globalThis, "fetch", call);
+  const pdf = uid();
+  await mutate((s) => {
+    applyJob(s, { ...blank(), title: "Role", company: "Co" });
+    s.docs.push({ id: pdf, name: "cv.pdf", size: 5, created: iso() });
+    s.files[pdf] = new Blob(["%PDF-"]);
+  });
+  const pending = await readCloud();
+  const response = await call("/sync/settings", {
+    method: "POST",
+    headers: { "X-CareerOS-Settings": "1", "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "erase" }),
+  });
+  assert.equal(response.status, 200);
+  await assert.rejects(
+    mutate((s) => {
+      s.name = "stale";
+    }, pending),
+  );
+  assert.equal((await readCloud()).state?.jobs.length, 0);
+  assert.equal(objects.size, 0);
+  assert.equal((await call("/sync/files/" + pdf)).status, 404);
+});
+test("Invalid answer structure and unsupported links are rejected", async () => {
+  const { call } = fixture();
+  for (const change of [
+    { practice: '{"q":1}' },
+    { url: "file:///etc/example" },
+  ]) {
+    const s = empty();
+    applyJob(s, {
+      ...blank(),
+      title: "Developer",
+      company: "Sample",
+      ...change,
+    });
+    assert.equal((await call(w, post(s))).status, 400);
+  }
+});

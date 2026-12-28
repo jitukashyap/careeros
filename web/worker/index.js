@@ -5,6 +5,8 @@ const headers = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Cross-Origin-Resource-Policy": "same-origin",
 };
 const reply = (obj, status = 200) => Response.json(obj, { status, headers });
 const stages = new Set(["Applied", "Interview", "Closed", "Offer"]);
@@ -171,6 +173,30 @@ async function api(req, env, path) {
     ];
     if (action === "erase")
       steps.push(
+        db
+          .prepare(
+            "INSERT OR IGNORE INTO object_cleanup(member,object_key,due) SELECT member,value,0 FROM workspace,json_each(workspace.objects) WHERE member=?",
+          )
+          .bind(visitor),
+        db
+          .prepare(
+            "INSERT INTO workspace(member,revision,body,objects,modified) VALUES(?,?,?,?,?) ON CONFLICT(member) DO UPDATE SET revision=excluded.revision,body=excluded.body,objects=excluded.objects,modified=excluded.modified",
+          )
+          .bind(
+            visitor,
+            crypto.randomUUID(),
+            JSON.stringify({
+              name: "My workspace",
+              jobs: [],
+              docs: [],
+              tasks: [],
+              submissions: [],
+              history: [],
+              emailEnabled: false,
+            }),
+            "{}",
+            new Date().toISOString(),
+          ),
         db.prepare("DELETE FROM mailbox"),
         db.prepare("UPDATE sync_state SET last_check='' WHERE id=1"),
       );
@@ -202,7 +228,7 @@ export function handler(assets) {
             ...headers,
             "Content-Type": type,
             "Content-Security-Policy":
-              "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'",
+              "default-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",
           },
         },
       );
