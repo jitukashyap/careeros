@@ -731,7 +731,7 @@ function App() {
                     : page === 3
                       ? "Compare requirements, compensation and next steps side by side."
                       : page === 4
-                        ? "Rehearse five questions for a role and save your answers."
+                        ? "Rehearse for a role, review your answers and record interview rounds."
                         : "See your progress and find applications that may need a follow-up."}
             </p>
           </div>
@@ -1688,7 +1688,7 @@ function App() {
               )}
               {db.hosted ? (
                 <>
-                  <p>CareerOS v0.6 · Signed in with ChatGPT</p>
+                  <p>CareerOS v0.7 · Signed in with ChatGPT</p>
                   <p>
                     Jobs, reminders, practice answers and PDFs sync across your
                     devices. Refresh to see the latest changes. Reminders appear

@@ -1,4 +1,8 @@
-# CareerOS · private tracker 0.6.0
+# CareerOS · private tracker 0.7.0
+
+## Release 0.7
+
+Practice now provides rule-based feedback on answer structure, a follow-up prompt and a separate response field. Each role supports eight rounds of notes within a shared 24,000-character limit. Saved answers and notes sync in the private workspace. Review runs locally and does not verify technical correctness.
 
 ## Release 0.6
 
@@ -54,7 +58,7 @@ The script starts a local PostgreSQL instance and Keycloak realm, waits for disc
 
 Configure DB_URL (PostgreSQL JDBC URL), DB_PASSWORD (career_app), DB_MIGRATOR and DB_MIGRATOR_PASSWORD. The runtime must be a non-owner role named career_app with no elevated privileges or schema creation rights. Create it before migration. Use a dedicated database and schema owner for migrations. Keep the public schema closed to untrusted writers. Use separate migration jobs and disable runtime Flyway for production so the app does not hold elevated credentials.
 
-Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.6.0.jar. Run tests separately against an isolated database.
+Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.7.0.jar. Run tests separately against an isolated database.
 
 Optional SMTP is disabled by default. With approved delivery settings, configure CAREER_EMAIL=true, CAREER_FROM, SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD. Use a verified sign-in email and a STARTTLS relay. The scheduler polls every 30 seconds. Mail is generic and only sent to the verified account address. Verified users can opt into email under Settings. Only reminders due after the start of the current opt-in period qualify. In-app due items remain visible without SMTP.
 

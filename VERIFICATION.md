@@ -22,3 +22,7 @@ The hosted release passed 17 frontend and Worker tests and a production TypeScri
 ## Version 0.6
 
 21 frontend and Worker tests passed and the hosted build succeeded. Browser testing with synthetic pasted text matched three of four skills, recognized K8s and identified missing Kafka. PDF text extraction was checked separately against synthetic input. No private document was submitted to an external service.
+
+## Version 0.7
+
+23 frontend and Worker tests passed. Added tests for question-specific feedback, missing personal contribution, follow-up selection and duration hints.

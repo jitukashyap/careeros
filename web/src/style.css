@@ -1304,3 +1304,4 @@ textarea {
 .evidence{grid-template-columns:minmax(7rem,20%) 1fr;overflow-wrap:anywhere;padding:.7rem 0;border-bottom:1px solid var(--line)}
 .libraryTitle{margin:1.75rem 0 1rem;font-size:1.2rem}
 @media(max-width:720px){.matchGrid,.evidence{grid-template-columns:minmax(0,1fr);gap:.35rem}}
+.coach{margin:1rem 0}.feedback{border-left:4px solid var(--primary);background:#f5f6ff;padding:1rem 1.2rem;margin:1rem 0;line-height:1.55}.feedback h3{margin:0}.feedback p{font-size:1rem;color:#303e5a}.feedback small{color:#46536a}.debrief{margin:1rem 0;border-block:1px solid var(--line);padding:1rem 0}.debrief summary{cursor:pointer;color:#3738a9;font-weight:600}.debrief label{display:block;margin-top:1rem}

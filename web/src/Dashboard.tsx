@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Coach, Debrief } from "./Coach";
+import { useState, useEffect } from "react";
 import { type Job, type State, stages } from "./model";
 import { evidence, needsAction, review } from "./inbox";
 import {
@@ -244,6 +245,20 @@ function Answers({
     text = answers[q] || "",
     words = text.trim() ? text.trim().split(/\s+/).length : 0;
   const data = JSON.stringify(answers);
+  const remote = job.practice || "{}";
+  const [baseline, remember] = useState(remote);
+  const conflict = remote !== baseline && remote !== data && baseline !== data;
+  function acceptLatest() {
+    try {
+      set(JSON.parse(remote));
+      remember(remote);
+    } catch {}
+  }
+  useEffect(() => {
+    if (remote === data) remember(remote);
+    else if (data === baseline && remote !== baseline) acceptLatest();
+  }, [remote, data, baseline]);
+
   return (
     <>
       <div className="row questionNav">
@@ -262,8 +277,9 @@ function Answers({
       </div>
       <h2>{q}</h2>
       <p>
-        Give a specific example, describe your contribution and explain the
-        outcome.
+        {i === 4
+          ? "Ask an open-ended question about the work or the team."
+          : "Give a specific example, describe your contribution and explain the outcome."}
       </p>
       <textarea
         aria-label="Your answer"
@@ -276,6 +292,32 @@ function Answers({
       <p>
         {words} words · About {Math.ceil((words * 60) / 130)} seconds spoken
       </p>
+      <Coach
+        key={i}
+        job={job}
+        index={i}
+        text={text}
+        answers={answers}
+        update={set}
+      />
+      <Debrief answers={answers} update={set} />
+      {data.length > 24000 && (
+        <p role="alert">
+          Shorten your answers or notes by {data.length - 24000} characters to
+          save this role.
+        </p>
+      )}
+      {conflict && (
+        <div role="alert">
+          <p>
+            This role’s answers changed on another device. Copy any unsaved text
+            before loading the newer answers.
+          </p>
+          <button onClick={acceptLatest} className="control">
+            Load newer answers
+          </button>
+        </div>
+      )}
       <div className="row actions">
         <button className="control" disabled={!i} onClick={() => pick(i - 1)}>
           Previous
@@ -290,7 +332,10 @@ function Answers({
         <button
           className="primary"
           disabled={
-            busy || data === (job.practice || "{}") || data.length > 24000
+            busy ||
+            conflict ||
+            data === (job.practice || "{}") ||
+            data.length > 24000
           }
           onClick={() => save({ ...job, practice: data })}
         >
