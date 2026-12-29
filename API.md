@@ -27,3 +27,20 @@ The job PUT accepts an optional mail string containing a JSON array with up to 6
 ## Preferences and connections in 0.5
 
 On the Spring server, the workspace exposes gmailConnected and emailAvailable in addition to gmailEnabled and emailEnabled. All changes require a signed-in session and CSRF token. POST /api/inbox/connect starts a five-minute consent window. Follow with top-level navigation to /oauth2/authorization/gmail. DELETE /api/inbox/connect removes the session grant. PUT /api/reminder-email accepts a JSON boolean. Enabling delivery requires a verified address and configured SMTP. These endpoints are separate from the private hosted mailbox updater.
+
+## Contacts and offers in 0.14
+
+Job records now support optional strings contact (240 characters), referral (240), offer (1,200) and deadline (empty or a valid YYYY-MM-DD). Include these fields on subsequent full writes to preserve them. Existing jobs default to empty values. The deadline is a date only. Use Reminders for a timed alert. These fields are included in workspace exports.
+
+## Private Worker in 0.14
+
+These routes require the private gateway, verified owner identity and a configured TRACKER_OWNER. They are separate from the Spring session API. Mutations require the same origin and JSON content.
+
+| Method | Path | Contract |
+|---|---|---|
+| GET | /sync/discover | Returns feeds with freshness and counts, plus normalized public job postings. No user query is forwarded. |
+| GET | /sync/reminder-email | Returns available and enabled flags. |
+| POST | /sync/reminder-email | Send X-CareerOS-Settings set to 1 and a boolean enabled field. Recipient is fixed by the owner configuration. |
+| POST | /sync/review | Send X-CareerOS-Review set to 1. Personal mode can request provider openai only with confirmed set to true. Review text is limited to 9,000 characters. The server never returns provider credentials. |
+
+The private mail adapter checks opted-in reminders after a successful mailbox update. It does not change the Gmail reader's permissions. The local MCP process has no network routes. See [integration setup](INTEGRATIONS.md).

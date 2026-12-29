@@ -40,3 +40,11 @@ All 34 web and Worker tests passed, along with the hosted artifact and server UI
 
 ## 0.11
 All 36 tests passed. The new tests distinguish machine learning experience from a learning goal and verify that a project example improves discovery rank. Exercised the generated offline checker in an isolated script environment with no network APIs, including extraction, a missing skill, scoring and clearing. Hosted artifact and server UI checks cover the same web source. This release did not change Java business logic or repeat the PostgreSQL suite.
+
+## Release 0.14
+
+- All 55 web and Worker tests passed. Local, server UI and hosted production builds passed. Inspected a fictional Java resume in Chrome and verified that the editable draft preserved the figure and replaced the long dash. Checked Discover and Reminders in the demo.
+- Java 21 and disposable PostgreSQL 17 passed all 12 backend tests, including the new contact and offer fields and date validation. The test database used synthetic records.
+- A local live feed pass returned 202 filtered listings across 15 responding sources. All eight new employers and Jobicy contributed. Feed availability, eligibility and job status change over time.
+- Ran an MCP client against the Python stdio server with a synthetic export. All three tools returned the expected scope. The 12-case evidence benchmark passed. This measures the local matching rules only.
+- Tested paid API consent, quotas, email opt-in, retry and deduplication with simulated providers. No paid requests or real mail were sent. Validated the clipper ZIP, JavaScript syntax and import checks. Browser extension installation, a real calendar import, live provider delivery, Docker execution and cross-browser checks remain unverified.
