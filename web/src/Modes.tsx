@@ -8,23 +8,23 @@ import { checklist, summaryFor } from "./plan";
 import type { Fit } from "./fit";
 const guides = {
   Basic: [
-    "Choose a job description and résumé, or compare roles with a single résumé. Run Compare to check the evidence locally.",
+    "Choose a job description and resume, or compare roles with a single resume. Run Compare to check the evidence locally.",
     "Open Free on-device AI plan in the report. Read the skill labels and correct mistakes. No key is needed.",
     "Select Generate free plan. Approve a model download only if you have space. If unsupported, copy the prompt and paste it into your preferred chat yourself.",
   ],
   Community: [
     "On the private site, run a comparison with the skills you want to research.",
-    "Choose Check public job trends. CareerOS checks cached public postings for skills in common. Your résumé stays on this device.",
+    "Choose Check public job trends. CareerOS checks cached public postings for skills in common. Your resume stays on this device.",
     "Review the sample size before prioritizing a skill. If shared AI is enabled, edit the summary and send it for a free plan. Otherwise use Basic for a plan.",
   ],
   Personal: [
-    "Use the private site and create a personal OpenRouter API key at openrouter.ai/keys. Keep it private.",
+    "For a free review on the private site, get a personal OpenRouter key. If configured, OpenAI is a separate paid option.",
     "Compare your documents. Review the proposed summary and remove anything private. Enter your key in the password field only.",
     "Select Send summary for free plan. CareerOS forwards the key for this request and clears the field. If free capacity runs out, retry later or switch to Basic.",
   ],
   Offline: [
     "Download the offline checker while connected. Open the saved HTML file in your browser after disconnecting.",
-    "Paste the job description, correct the comma-separated skills and paste résumé text. Select Compare résumé, then Clear text when finished.",
+    "Paste the job description, correct the comma-separated skills and paste resume text. Select Compare resume, then Clear text when finished.",
     "For PDFs, use the open CareerOS tab with a local file. Only an already installed model can generate a plan here. The standalone checker is text-only. Other workspace features can still sync while online.",
   ],
 };
@@ -59,9 +59,9 @@ export function Modes({
         {mode === "Basic"
           ? "Free local comparison and an optional on-device AI plan. No key needed."
           : mode === "Community"
-            ? "Compare skills with public openings. Your résumé stays on this device."
+            ? "Compare skills with public openings. Your resume stays on this device."
             : mode === "Personal"
-              ? "Optional OpenRouter review with your own key. You approve the text first."
+              ? "Review your summary before sharing. OpenRouter uses free models. OpenAI requires separate setup and paid credits."
               : "Use pasted text or local PDFs. For a fully disconnected text check, download the tool and open it in your browser."}
       </p>
       <Guide title={"How to use " + mode} steps={guides[mode]} />
@@ -169,11 +169,7 @@ export function Review({
       {mode === "Community" && (
         <>
           <h3>Community benchmark</h3>
-          <button
-            className="control"
-            disabled={busy || !hosted}
-            onClick={benchmark}
-          >
+          <button className="control" disabled={busy} onClick={benchmark}>
             Check public job trends
           </button>
           <p role="status">{busy ? "Checking listings…" : note}</p>

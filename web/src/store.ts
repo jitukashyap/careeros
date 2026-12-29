@@ -164,7 +164,7 @@ export const remove = (
         }
         if (kind === "files") {
           if (s.jobs.some((j) => j.resume === id))
-            throw Error("This résumé is attached to a submission.");
+            throw Error("This resume is attached to a submission.");
           s.docs = s.docs.filter((d) => d.id !== id);
           delete s.files[id];
         }

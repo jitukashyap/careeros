@@ -1,0 +1,14 @@
+[
+  {"id":"java-service","skill":"Java","text":"Built a Java service to reconcile settlement events.","expected":1},
+  {"id":"java-script","skill":"Java","text":"Built a JavaScript dashboard to review submissions.","expected":0},
+  {"id":"java-list","skill":"Java","text":"Skills: Java, Redis","expected":0.4},
+  {"id":"aws-negative","skill":"AWS","text":"I have never used AWS in production.","expected":0},
+  {"id":"aws-rollout","skill":"AWS","text":"Deployed APIs to AWS with staged traffic shifts.","expected":1},
+  {"id":"kafka-learning","skill":"Kafka","text":"Currently learning Kafka.","expected":0},
+  {"id":"kafka-mention","skill":"Kafka","text":"Tech stack included Kafka.","expected":0.4},
+  {"id":"python-change","skill":"Python","text":"Wrote a Python script to reconcile duplicate records.","expected":1},
+  {"id":"ml","skill":"Machine learning","text":"Implemented machine learning pipelines for offline scoring.","expected":1},
+  {"id":"mcp","skill":"MCP","text":"Designed an MCP server to expose read-only tools.","expected":1},
+  {"id":"sql-boundary","skill":"SQL","text":"Managed NoSQL databases for alerts.","expected":0},
+  {"id":"empty","skill":"Docker","text":"","expected":0}
+]

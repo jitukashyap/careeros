@@ -2,7 +2,7 @@ import { BookOpen } from "lucide-react";
 const instructions = [
   [
     "Add a job or import application emails. Check the employer, role and date before saving.",
-    "Open the job to add the full description and the résumé you submitted. Update the stage as you hear back.",
+    "Open the job to add the full description and the resume you submitted. Update the stage as you hear back.",
     "Select a stage card to filter active jobs. Its ring shows the share of active jobs at that stage. Select it again to return to all jobs.",
     "Switch between list and board without losing filters. Drag a card to another stage or open a job and change Stage.",
     "Use Compare roles to weigh another opening, or Practice to prepare for this one.",
@@ -14,13 +14,13 @@ const instructions = [
   ],
   [
     "Select a review mode and read its guide. Choose a saved job or paste the description.",
-    "Correct the skill list, then paste your résumé or add up to five text PDFs.",
+    "Correct the skill list, then paste your resume or add up to five PDF, DOCX or TXT files.",
     "Compare versions. Open a skill to check the source lines, then save the report or request a plan.",
   ],
   [
-    "Choose Jobs to weigh openings or Résumé versions to pick a document for one job.",
-    "For Jobs, select two to five tracked roles or paste descriptions. Optionally add one résumé to score every role.",
-    "Run the comparison. Filter to differences and expand a skill for its source. Use Review résumé to work on a single role.",
+    "Choose Jobs to weigh openings or Resume versions to pick a document for one job.",
+    "For Jobs, select two to five tracked roles or paste descriptions. Optionally add one resume to score every role.",
+    "Run the comparison. Filter to differences and expand a skill for its source. Use Review resume to work on a single role.",
   ],
   [
     "Choose a tracked role and select an interview question.",
@@ -33,9 +33,9 @@ const instructions = [
     "Open an overdue application or choose Remind me to plan a follow-up.",
   ],
   [
-    "Choose your role, skills, location and experience. You can add a PDF to prioritize skills with examples.",
+    "Choose your role, skills, location and experience. You can add a resume to prioritize skills with examples.",
     "Review the source and date. Open the original listing to confirm eligibility.",
-    "Compare résumé to inspect gaps, or Save job and select the role in Compare. Switch out of Offline to load feeds.",
+    "Compare resume to inspect gaps, or Save job and select the role in Compare. Switch out of Offline to load feeds.",
   ],
 ];
 export function Guide({ title, steps }: { title: string; steps: string[] }) {

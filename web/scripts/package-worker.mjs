@@ -2,6 +2,10 @@ import { readFile, writeFile, cp, mkdir, readdir, rm } from "node:fs/promises";
 const root = "dist";
 const html = await readFile(root + "/index.html", "utf8");
 const assets = {
+  "/careeros-clipper.zip": [
+    "application/zip",
+    await readFile(root + "/careeros-clipper.zip", "base64"),
+  ],
   "/select.svg": [
     "image/svg+xml",
     await readFile(root + "/select.svg", "utf8"),
@@ -29,7 +33,14 @@ for (const file of await readdir(root + "/assets")) {
   ];
 }
 const code =
-  (await readFile("worker/portals.js", "utf8")) +
+  (await readFile("worker/mail.js", "utf8")) +
+  "\n" +
+  (await readFile("worker/review.js", "utf8")) +
+  "\n" +
+  (await readFile("worker/portals.js", "utf8")).replace(
+    /^import .*from .*\.js.*$/gm,
+    "",
+  ) +
   "\n" +
   (await readFile("worker/workspace.js", "utf8")) +
   "\n" +
@@ -51,3 +62,4 @@ await rm(root + "/index.html");
 
 await rm(root + "/careeros-offline.html");
 await rm(root + "/select.svg");
+await rm(root + "/careeros-clipper.zip");

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "feeds": "node scripts/refresh-feeds.mjs",
     "build": "node scripts/make-offline.mjs && tsc --noEmit && vite build --mode hosted && node scripts/package-worker.mjs && node scripts/validate-artifact.mjs",
     "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs",
     "server": "node scripts/make-offline.mjs && tsc --noEmit && vite build",

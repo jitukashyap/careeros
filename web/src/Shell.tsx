@@ -20,7 +20,7 @@ import type { Mode } from "./Modes";
 export const pages = [
   "Applications",
   "Reminders",
-  "Résumés",
+  "Resumes",
   "Compare",
   "Practice",
   "Insights",

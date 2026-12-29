@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>CareerOS job clipper</title>
+<style>
+body{width:340px;color:#132246;font:14px/1.5 system-ui;margin:16px}
+h1{font-size:20px;margin:0}label{display:block;font-weight:600}
+input,textarea,button{font:inherit;width:100%;box-sizing:border-box;border:1px solid #bcc6da;border-radius:8px;padding:7px;margin:3px 0 9px}
+button{background:#343fc1;color:white;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5}
+</style><h1>Clip a job</h1>
+<p id="status" role="status">Reading this tab…</p>
+<form><label>Company<input name="company" maxlength="240" required></label>
+<label>Job title<input name="title" maxlength="240" required></label>
+<label>Location<input name="location" maxlength="240"></label>
+<label>Public job link<input type="url" name="url" maxlength="2048" required></label>
+<label>Description<textarea name="description" rows="6" maxlength="40000"></textarea></label>
+<button disabled>Download job file</button></form>
+<script src="popup.js"></script></html>

@@ -1,3 +1,5 @@
+import { EmailOptions } from "./EmailOptions";
+import { OpenAIAvailable } from "./Providers";
 import { useAlerts, ReminderTools } from "./Alerts";
 import { saveCalendar } from "./calendar";
 import { Modes, initialMode, type Mode } from "./Modes";
@@ -235,6 +237,7 @@ function App() {
       name: string;
       email: string;
       community: boolean;
+      openai: boolean;
     }>(),
     [mode, switchMode] = useState(initialMode),
     [listing, chooseListing] = useState<
@@ -506,7 +509,7 @@ function App() {
     return (
       <label className="button upload">
         <Upload />
-        {attach ? "Upload PDF" : "Upload résumé"}
+        {attach ? "Upload PDF" : "Upload resume"}
         <input
           className="sr"
           type="file"
@@ -521,7 +524,7 @@ function App() {
               async () => {
                 id = await db.upload(f);
               },
-              "Résumé uploaded",
+              "Resume uploaded",
               () => {
                 if (attach) patch({ resume: id });
               },
@@ -791,7 +794,7 @@ function App() {
       fileChooser(false)
     ) : null;
   return (
-    <>
+    <OpenAIAvailable.Provider value={!!profile?.openai}>
       <Shell
         page={page}
         name={displayName}
@@ -825,7 +828,7 @@ function App() {
                   : page === 2
                     ? "Compare your versions with a job description and find missing evidence."
                     : page === 3
-                      ? "Choose between jobs or find the strongest résumé for one role."
+                      ? "Choose between jobs or find the strongest resume for one role."
                       : page === 4
                         ? "Rehearse for a role, review your answers and record interview rounds."
                         : page === 6
@@ -1200,6 +1203,7 @@ function App() {
             ) : page === 1 ? (
               <>
                 <ReminderTools tasks={tasks} alerts={alerts} />
+                <EmailOptions tasks={tasks} />
                 <div className="list">
                   {tasks.length ? (
                     tasks.map(taskRow)
@@ -1214,6 +1218,10 @@ function App() {
               </>
             ) : page === 6 ? (
               <Discover
+                review={(clip) => {
+                  form({ ...blank(), ...clip });
+                  expand(true);
+                }}
                 query={prefs}
                 change={setPrefs}
                 applied={s.jobs}
@@ -1297,7 +1305,7 @@ function App() {
                           aria-label="Delete PDF"
                           onClick={() =>
                             request(
-                              "Delete résumé",
+                              "Delete resume",
                               "Only unattached files may be removed.",
                               () => db.remove("files", d.id),
                             )
@@ -1310,7 +1318,7 @@ function App() {
                   ) : (
                     <div className="empty">
                       <FileText />
-                      <h2>No résumés yet</h2>
+                      <h2>No resumes yet</h2>
                       <p>
                         Upload a PDF up to 3 MB. Each upload creates a new
                         version.
@@ -1428,6 +1436,46 @@ function App() {
                 "Salary range",
                 "e.g. £60,000 – £75,000 / year",
               )}
+              <details
+                className="draftTools"
+                open={job.stage === "Offer" || undefined}
+              >
+                <summary>Contact, referral and offer</summary>
+                <label>
+                  Recruiter or contact
+                  <input
+                    maxLength={240}
+                    value={job.contact ?? ""}
+                    onChange={(e) => patch({ contact: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Referral source or status
+                  <input
+                    maxLength={240}
+                    value={job.referral ?? ""}
+                    onChange={(e) => patch({ referral: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Offer details
+                  <textarea
+                    rows={3}
+                    maxLength={1200}
+                    placeholder="Base pay, bonus, equity and start date"
+                    value={job.offer ?? ""}
+                    onChange={(e) => patch({ offer: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Decision deadline
+                  <input
+                    type="date"
+                    value={job.deadline ?? ""}
+                    onChange={(e) => patch({ deadline: e.target.value })}
+                  />
+                </label>
+              </details>
               <label>
                 Notes
                 <textarea
@@ -1505,7 +1553,7 @@ function App() {
                 onClick={() =>
                   request(
                     "Delete job",
-                    "The job, submission record, reminders and history will be permanently removed. Original PDFs stay in Résumés.",
+                    "The job, submission record, reminders and history will be permanently removed. Original PDFs stay in Resumes.",
                     () => db.remove("jobs", job.id, job.version),
                   )
                 }
@@ -1615,6 +1663,26 @@ function App() {
                       : "Mark email reviewed"}
                   </button>
                 )}
+              {job.contact && (
+                <p className="note">
+                  <b>Contact</b> {job.contact}
+                </p>
+              )}
+              {job.referral && (
+                <p className="note">
+                  <b>Referral</b> {job.referral}
+                </p>
+              )}
+              {job.offer && (
+                <p className="note">
+                  <b>Offer</b> {job.offer}
+                </p>
+              )}
+              {job.deadline && (
+                <p>
+                  <b>Decide by</b> {job.deadline}
+                </p>
+              )}
               <p className="note">{job.notes}</p>
               {job.description && (
                 <details>
@@ -1639,7 +1707,7 @@ function App() {
                   });
                 }}
               >
-                <Scale /> Compare résumé with this role
+                <Scale /> Compare resume with this role
               </button>
               {!job.archived && (
                 <button
@@ -1653,7 +1721,7 @@ function App() {
                 </button>
               )}
               <div className="sectionTitle">
-                <b>Submitted résumé</b>
+                <b>Submitted resume</b>
               </div>
               {job.resume ? (
                 <button
@@ -1679,7 +1747,7 @@ function App() {
                   onClick={() => open("Record submission")}
                 >
                   <Paperclip />
-                  Attach résumé
+                  Attach resume
                 </button>
               )}
               <div className="sectionTitle">
@@ -1722,7 +1790,7 @@ function App() {
                 externally.
               </p>
               <label>
-                Résumé
+                Resume
                 <select
                   value={job.resume}
                   onChange={(e) => patch({ resume: e.target.value })}
@@ -1876,7 +1944,11 @@ function App() {
                 </label>
                 <p>
                   {Intl.DateTimeFormat().resolvedOptions().timeZone} ·{" "}
-                  {s.emailEnabled ? "In-app and email" : "In-app notification"}
+                  {db.hosted
+                    ? "Manage email alerts in Reminders"
+                    : s.emailEnabled
+                      ? "In-app and email"
+                      : "In-app notification"}
                 </p>
                 <div className="actions">
                   <button className="primary" disabled={busy}>
@@ -1930,7 +2002,7 @@ function App() {
               <h3>Review mode</h3>
               <Modes mode={mode} change={changeMode} />
               <p>
-                This setting applies to résumé analysis and discovery on this
+                This setting applies to resume analysis and discovery on this
                 device. The private tracker still syncs separately.
               </p>
               {!db.demo && s.gmailEnabled && (
@@ -1981,7 +2053,7 @@ function App() {
               )}
               {db.hosted ? (
                 <>
-                  <p>CareerOS v0.9 · Signed in with ChatGPT</p>
+                  <p>CareerOS v0.14 · Signed in with ChatGPT</p>
                   <p>
                     Jobs, reminders, practice answers and PDFs sync across your
                     devices. Refresh to see the latest changes. Reminders appear
@@ -2071,7 +2143,7 @@ function App() {
                       }, "Sync preferences updated")
                     }
                   >
-                    {cloud.paused ? "Resume updates" : "Pause updates"}
+                    {cloud.paused ? "Restart updates" : "Pause updates"}
                   </button>
                   <button
                     className="danger"
@@ -2162,7 +2234,7 @@ function App() {
           {toast}
         </div>
       )}
-    </>
+    </OpenAIAvailable.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

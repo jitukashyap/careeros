@@ -7,6 +7,10 @@ export const stages = [
 ] as const;
 export type Stage = (typeof stages)[number];
 export type Job = {
+  contact?: string;
+  referral?: string;
+  offer?: string;
+  deadline?: string;
   mail?: string;
   suggested?: Stage;
   uncertain?: boolean;
@@ -218,7 +222,7 @@ export function samples() {
         done: false,
         title: (
           {
-            0: "Tailor résumé",
+            0: "Tailor resume",
             3: "Follow up",
             6: "Portfolio review",
             8: "Review offer",
@@ -236,7 +240,7 @@ export function applyJob(s: State, j: Job) {
   if ((old?.version ?? 0) !== j.version)
     throw Error("This job changed. Refresh to see the latest version.");
   if (old?.resume && old.resume !== j.resume)
-    throw Error("A submitted résumé cannot be replaced.");
+    throw Error("A submitted resume cannot be replaced.");
   if (!old?.resume && j.resume)
     (s.submissions ??= []).push({
       job: j.id,

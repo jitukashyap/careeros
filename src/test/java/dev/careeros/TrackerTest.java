@@ -147,6 +147,22 @@ class TrackerTest {
           assertEquals(0,db.queryForObject("select count(*) from job where id=?",Integer.class,job));
         });
     }
+    @Test void contactsAndOffersSurviveEditsAndCheckDates()throws Exception{
+        var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
+        var payload=(com.fasterxml.jackson.databind.node.ObjectNode)mapper.readTree(data(0,"Offer",""));
+        payload.put("contact","Hiring team").put("offer","Bonus").put("referral","Peer").put("deadline","2027-01-31");
+        call(put("/api/jobs/"+job).contentType("application/json").header("If-Match",0)
+            .header("Idempotency-Key",UUID.randomUUID()).content(payload.toString())).andExpect(status().isOk());
+        payload.put("version",1).put("deadline","2027-02-30");
+        call(put("/api/jobs/"+job).contentType("application/json").header("If-Match",1)
+            .header("Idempotency-Key",UUID.randomUUID()).content(payload.toString())).andExpect(status().isBadRequest());
+        payload.put("deadline","2027-02-28");
+        call(put("/api/jobs/"+job).contentType("application/json").header("If-Match",1)
+            .header("Idempotency-Key",UUID.randomUUID()).content(payload.toString())).andExpect(status().isOk());
+        call(get("/api/workspace")).andExpect(jsonPath("$.jobs[0].contact").value("Hiring team"))
+            .andExpect(jsonPath("$.jobs[0].deadline").value("2027-02-28"))
+            .andExpect(jsonPath("$.jobs[0].offer").value("Bonus"));
+    }
     @Test void gmailConsentIsShortLivedAndAccountBound(){
         var now=java.time.Instant.now();
         var grant=new Gmail.Consent(owner,"abc",now.plusSeconds(300));

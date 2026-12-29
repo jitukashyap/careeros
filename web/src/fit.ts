@@ -209,7 +209,7 @@ export function suggestion(term: string, quality: number) {
 }
 export function comparisonText(r: Fit) {
   return [
-    r.focus + " résumé · " + (r.score ?? "No") + "% evidence score",
+    r.focus + " resume · " + (r.score ?? "No") + "% evidence score",
     ...r.rows.map((x) =>
       [
         x.level +

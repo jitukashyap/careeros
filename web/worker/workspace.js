@@ -35,6 +35,25 @@ function validState(s, old, stages) {
       !Number.isFinite(Date.parse(job.updated))
     )
       return false;
+    for (const [field, max] of Object.entries({
+      contact: 240,
+      referral: 240,
+      offer: 1200,
+      deadline: 10,
+    })) {
+      if (
+        job[field] !== undefined &&
+        (typeof job[field] !== "string" || job[field].length > max)
+      )
+        return false;
+    }
+    if (
+      job.deadline &&
+      (!/^\d{4}-\d\d-\d\d$/.test(job.deadline) ||
+        !Number.isFinite(Date.parse(job.deadline)) ||
+        new Date(job.deadline).toISOString().slice(0, 10) !== job.deadline)
+    )
+      return false;
     if (job.practice) {
       if (typeof job.practice !== "string" || job.practice.length > 24000)
         return false;

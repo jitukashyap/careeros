@@ -1734,3 +1734,10 @@ dialog .surface label.check input {
     appearance: auto;
   }
 }
+
+.clipbar { display:flex; align-items:baseline; flex-wrap:wrap; gap:10px 18px; margin:6px 0 14px }
+.clipbar details { flex:1 1 220px; min-width:0; overflow-wrap:anywhere }
+.clipbar summary,.emailOptions summary,.draftTools summary { cursor:pointer;font-weight:600 }
+.emailOptions,.draftTools { border:1px solid #d7dfed;border-radius:14px;padding:16px;margin-block:12px;overflow-wrap:anywhere }
+.emailOptions select, .draftTools textarea {width:100%;max-width:100%}
+.emailOptions p,.draftTools p {margin-block:8px;line-height:1.5}

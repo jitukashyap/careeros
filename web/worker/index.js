@@ -1,3 +1,4 @@
+import { mailPreference, dispatchMail } from "./mail.js";
 import { coachRequest, listings, serviceCatalog } from "./portals.js";
 import { workspace } from "./workspace.js";
 // Only the private Sites gateway may invoke the service endpoint. It consumes
@@ -136,10 +137,13 @@ async function api(req, env, path) {
         .bind(new Date().toISOString()),
     );
     await db.batch(writes);
+    await dispatchMail(env).catch(() => {});
     return reply(await stats(db));
   }
   if (!visitor || !email || email.toLowerCase() !== owner)
     return reply({ error: "Owner access required" }, 403);
+  if (path === "/sync/reminder-email")
+    return mailPreference(req, env, visitor, reply);
   if (path === "/sync/profile" && req.method === "GET") {
     let name = h.get("oai-authenticated-user-full-name") || "";
     if (
@@ -155,6 +159,7 @@ async function api(req, env, path) {
       name: env.PROFILE_NAME || name || email.split("@")[0],
       email,
       community: !!env.COMMUNITY_FREE_KEY,
+      openai: !!(env.OPENAI_API_KEY && env.OPENAI_MODEL),
     });
   }
   if (path === "/sync/discover" && req.method === "GET")
@@ -220,6 +225,12 @@ async function api(req, env, path) {
             "{}",
             new Date().toISOString(),
           ),
+        db
+          .prepare("DELETE FROM reminder_preferences WHERE member=?")
+          .bind(visitor),
+        db
+          .prepare("DELETE FROM reminder_receipts WHERE member=?")
+          .bind(visitor),
         db.prepare("DELETE FROM mailbox"),
         db.prepare("UPDATE sync_state SET last_check='' WHERE id=1"),
       );
@@ -243,14 +254,15 @@ export function handler(assets) {
       if (!item) return new Response("Not found", { status: 404 });
       const [type, body] = item;
       return new Response(
-        type === "font/woff2"
+        type === "font/woff2" || type === "application/zip"
           ? Uint8Array.from(atob(body), (c) => c.charCodeAt(0))
           : body,
         {
           headers: {
             ...headers,
             "Content-Type": type,
-            ...(path.startsWith("/assets/") && /-[A-Za-z0-9_-]{8}\.(js|mjs|css|woff2)$/.test(path)
+            ...(path.startsWith("/assets/") &&
+            /-[A-Za-z0-9_-]{8}\.(js|mjs|css|woff2)$/.test(path)
               ? { "Cache-Control": "private, max-age=31536000, immutable" }
               : {}),
             ...(path === "/careeros-offline.html"

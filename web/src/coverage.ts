@@ -221,7 +221,7 @@ export async function pdfText(file: Blob) {
   try {
     const doc = await task.promise;
     if (doc.numPages > 15)
-      throw Error("Select a résumé with at most 15 pages.");
+      throw Error("Select a resume with at most 15 pages.");
     let text = "";
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i);

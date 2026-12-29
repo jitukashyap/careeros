@@ -3,3 +3,7 @@ dist/
 build/
 .env*
 public/careeros-offline.html
+public/careeros-clipper.zip
+
+public/boards.json*
+boards.sqlite*

@@ -57,7 +57,7 @@ export function Insights({
             <span>{name}</span>
             <strong>
               {count} ·{" "}
-              {x.total ? Math.round((count * 100) / x.total) + "%" : "—"}
+              {x.total ? Math.round((count * 100) / x.total) + "%" : "N/A"}
             </strong>
           </div>
         ))}
@@ -129,7 +129,7 @@ export function Insights({
               Search LinkedIn Jobs
             </a>
             <p>
-              Opening LinkedIn shares these search terms and location. Résumés
+              Opening LinkedIn shares these search terms and location. Resumes
               and tracker records stay private.
             </p>
           </>

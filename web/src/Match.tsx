@@ -1,7 +1,10 @@
+import { LocalCoach } from "./LocalCoach";
+import { plainDraft, writingNotes } from "./writing";
+import { resumeText } from "./resume";
 import { Versions } from "./Versions";
 import { useState, useRef } from "react";
 import { Download, FileText } from "lucide-react";
-import { requirements, pdfText } from "./coverage";
+import { requirements } from "./coverage";
 import { fit, comparisonText, suggestion, type Fit } from "./fit";
 import { Modes, Review, type Mode } from "./Modes";
 import { fileData } from "./store";
@@ -17,7 +20,10 @@ function save(text: string, file: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 20000);
 }
 type Variant = { name: string; text: string };
-type Analysis = { name: string; result: Fit };
+type Analysis = { name: string; result: Fit; text: string };
+function highlights(r: Fit) {
+  return plainDraft(r.top.join("\n"));
+}
 export function Match({
   state,
   mode,
@@ -62,7 +68,7 @@ export function Match({
   ];
   const variants = [
     ...files,
-    ...(cv.trim() ? [{ name: "Pasted résumé", text: cv }] : []),
+    ...(cv.trim() ? [{ name: "Pasted resume", text: cv }] : []),
   ];
   function reset() {
     show([]);
@@ -82,7 +88,10 @@ export function Match({
       failed = [];
     for (const item of arr.slice(0, 5 - files.length)) {
       try {
-        next.push({ name: item.name, text: await pdfText(await item.blob()) });
+        next.push({
+          name: item.name,
+          text: await resumeText(await item.blob(), item.name),
+        });
       } catch {
         failed.push(item.name);
       }
@@ -94,19 +103,21 @@ export function Match({
         failed.length
           ? "Unable to read " + failed.join(", ") + ". Paste the text instead."
           : "",
-        arr.length + files.length > 5
-          ? "Up to five PDF versions per review."
-          : "",
+        arr.length + files.length > 5 ? "Up to five files per review." : "",
       ].join(" "),
     );
   }
   function analyze() {
     const ranking = variants
-      .map((v) => ({ name: v.name, result: fit(v.text, description, skills) }))
+      .map((v) => ({
+        name: v.name,
+        text: v.text,
+        result: fit(v.text, description, skills),
+      }))
       .sort((a, b) => (b.result.score ?? 0) - (a.result.score ?? 0));
     show(ranking);
     select(0);
-    revise(ranking[0].result.top.join("\n"));
+    revise(highlights(ranking[0].result));
     requestAnimationFrame(() =>
       output.current?.scrollIntoView({ block: "start" }),
     );
@@ -115,7 +126,7 @@ export function Match({
   return (
     <section className="lab">
       <div className="pane">
-        <div className="eyebrow">Résumé studio</div>
+        <div className="eyebrow">Resume studio</div>
         <h2>Which version fits this role?</h2>
         <Modes mode={mode} change={change} />
         <div className="split">
@@ -180,7 +191,7 @@ export function Match({
             )}
           </div>
           <div className="stack">
-            <h3>2 · Résumé versions</h3>
+            <h3>2 · Resume versions</h3>
             {mode !== "Offline" && !!state.docs.length && (
               <select
                 disabled={working || files.length >= 5}
@@ -201,8 +212,8 @@ export function Match({
             )}
             <textarea
               rows={8}
-              aria-label="Résumé text"
-              placeholder="Paste your résumé or select up to five PDFs below…"
+              aria-label="Resume text"
+              placeholder="Paste your resume or select up to five files below…"
               value={cv}
               maxLength={60000}
               onChange={(e) => {
@@ -211,10 +222,10 @@ export function Match({
               }}
             />
             <label className="fileDrop">
-              <FileText /> Add PDF versions · 3 MB each
+              <FileText /> Add PDF, DOCX or TXT · 3 MB each
               <input
                 type="file"
-                accept=".pdf"
+                accept=".pdf,.docx,.txt"
                 disabled={working || files.length >= 5}
                 multiple
                 onChange={(e) => {
@@ -249,7 +260,7 @@ export function Match({
           </div>
         </div>
         <div role="status">
-          {working ? "Reading PDFs…" : msg}
+          {working ? "Reading files…" : msg}
           {skills.length > 60 ? "Choose up to 60 requirements." : ""}
         </div>
         {(!description.trim() || !skills.length || !variants.length) && (
@@ -258,7 +269,7 @@ export function Match({
             {[
               !description.trim() ? "a job description" : "",
               !skills.length ? "at least one skill" : "",
-              !variants.length ? "a résumé" : "",
+              !variants.length ? "a resume" : "",
             ]
               .filter(Boolean)
               .join(" and ")}
@@ -278,7 +289,7 @@ export function Match({
             onClick={analyze}
           >
             Compare{" "}
-            {variants.length > 1 ? variants.length + " versions" : "résumé"}
+            {variants.length > 1 ? variants.length + " versions" : "resume"}
           </button>
           <button
             className="control"
@@ -301,7 +312,7 @@ export function Match({
           <div className="eyebrow">
             {reports.length > 1 ? "Version comparison" : "Suggested focus"}
           </div>
-          <h2>{r.focus} résumé</h2>
+          <h2>{r.focus} resume</h2>
           <button
             className="control jumpPlan"
             onClick={() => document.getElementById("resumePlan")?.focus()}
@@ -316,7 +327,7 @@ export function Match({
               key={i}
               onClick={() => {
                 select(i);
-                revise(v.result.top.join("\n"));
+                revise(highlights(v.result));
               }}
             >
               <span>
@@ -386,28 +397,57 @@ export function Match({
                 <b>Job</b> · {x.need}
               </p>
               <p>
-                <b>Résumé</b> · {x.line || "No matching line"}
+                <b>Resume</b> · {x.line || "No matching line"}
               </p>
               {suggestion(x.term, x.quality)}
             </details>
           ))}
-          {r.top.length > 0 && (
+          <details className="draftTools" open>
+            <summary>Edit resume wording</summary>
+            <p>
+              Start with the matching lines or bring in the full text. Check the
+              wording against your source before using it. Your original file
+              stays unchanged.
+            </p>
+            <div className="actions">
+              <button
+                className="control"
+                onClick={() => revise(reports[active].text)}
+              >
+                Load original text
+              </button>
+              <button
+                className="control"
+                disabled={!r.top.length}
+                onClick={() => revise(highlights(r))}
+              >
+                Use matching lines
+              </button>
+              <button
+                className="control"
+                disabled={plainDraft(draft) === draft}
+                onClick={() => revise(plainDraft(draft))}
+              >
+                Simplify wording
+              </button>
+            </div>
+            {writingNotes(draft).map((note) => (
+              <p key={note}>{note}</p>
+            ))}
             <label>
-              Lead with these lines · edit before using
+              Editable draft
               <textarea
                 rows={6}
                 value={draft}
                 onChange={(e) => revise(e.target.value)}
               />
             </label>
-          )}
+            {draft.trim() && <LocalCoach task="resume" input={draft} />}
+          </details>
           <div className="actions">
             {draft && (
-              <button
-                className="control"
-                onClick={() => save(draft, "highlights")}
-              >
-                Save highlights
+              <button className="control" onClick={() => save(draft, "draft")}>
+                Download draft
               </button>
             )}
             <button

@@ -67,3 +67,14 @@ export function alertsDue(tasks: Task[], now: number, seen: Set<string>) {
       !t.done && Date.parse(t.due) <= now && !seen.has(t.id + "/" + t.version),
   );
 }
+export function googleEvent(task: Task) {
+  const time = Date.parse(task.due);
+  return (
+    "https://calendar.google.com/calendar/render?" +
+    new URLSearchParams({
+      action: "TEMPLATE",
+      text: "CareerOS follow-up",
+      dates: stamp(new Date(time)) + "/" + stamp(new Date(time + 900000)),
+    })
+  );
+}

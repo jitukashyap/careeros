@@ -1,14 +1,18 @@
+import { resumeText } from "./resume";
+import { Clipper } from "./Clipper";
+import type { parseClip } from "./clip";
 import { defaultSearch, type Search } from "./preferences";
 import { useDeferredValue, useEffect, useState, useMemo } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { fit } from "./fit";
 import { hosted } from "./store";
 import { feed } from "./rolesFeed";
-import { requirements, pdfText } from "./coverage";
-import { rank, type Posting, type Catalog } from "./jobs";
+import { requirements } from "./coverage";
+import { rank, indiaRegion, type Posting, type Catalog } from "./jobs";
 import type { Job } from "./model";
 export function Discover({
   applied,
+  review,
   compare,
   save,
   busy,
@@ -17,6 +21,7 @@ export function Discover({
   change,
 }: {
   applied: Job[];
+  review: (clip: ReturnType<typeof parseClip>) => void;
   compare: (p: Posting, cv?: { name: string; text: string }) => void;
   save: (p: Posting) => void;
   busy: boolean;
@@ -42,7 +47,7 @@ export function Discover({
     }
   }
   useEffect(() => {
-    if (hosted && !offline) refresh();
+    if (!offline) refresh();
   }, [offline]);
   const { roles, city, skills, source, years } = query;
   function set(fields: Partial<Search>) {
@@ -70,6 +75,7 @@ export function Discover({
       cv?.text,
     ).filter(
       (x) =>
+        (!deferred.indiaRegionOnly || indiaRegion(x.p.location)) &&
         (!deferred.hideStretch || !x.stretch) &&
         (!deferred.hideTracked || !x.tracked),
     );
@@ -91,7 +97,7 @@ export function Discover({
       <section className="pane">
         <h2>Discovery paused</h2>
         <p>
-          Offline mode skips online listings. Open Résumés to compare a pasted
+          Offline mode skips online listings. Open Resumes to compare a pasted
           job description or change mode.
         </p>
       </section>
@@ -99,6 +105,7 @@ export function Discover({
   return (
     <section className="lab discovery">
       <div className="pane">
+        <Clipper review={review} applied={applied} />
         <div className="eyebrow">Role preferences</div>
         <div className="split">
           <label>
@@ -159,17 +166,17 @@ export function Discover({
         </div>
         <div className="actions">
           <label className="fileDrop">
-            Rank with a résumé PDF
+            Rank with a resume (PDF, DOCX or TXT)
             <input
               type="file"
-              accept=".pdf"
+              accept=".pdf,.docx,.txt"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 e.target.value = "";
                 if (!f) return;
                 read("Reading locally…");
                 try {
-                  const text = await pdfText(f);
+                  const text = await resumeText(f, f.name);
                   remember({ name: f.name, text });
                   const found = requirements(text);
                   if (found.length)
@@ -180,7 +187,9 @@ export function Discover({
                       : "No known skills detected. Add them above.",
                   );
                 } catch {
-                  read("Try a text PDF under 3 MB, up to 15 pages.");
+                  read(
+                    "Use PDF, DOCX or TXT under 3 MB. PDFs need selectable text and up to 15 pages.",
+                  );
                 }
               }}
             />
@@ -209,7 +218,7 @@ export function Discover({
           {reading} {message} {loading ? "Checking employer boards…" : ""}
           {cv && (
             <p>
-              <b>{cv.name}</b> · Résumé evidence now influences ranking. Compare
+              <b>{cv.name}</b> · Resume evidence now influences ranking. Compare
               carries this version forward. Reset clears it.
             </p>
           )}
@@ -234,11 +243,20 @@ export function Discover({
           >
             {query.hideTracked ? "✓ " : ""}Hide tracked jobs
           </button>
+          <button
+            className="control"
+            aria-pressed={query.indiaRegionOnly}
+            onClick={() => set({ indiaRegionOnly: !query.indiaRegionOnly })}
+          >
+            {query.indiaRegionOnly ? "✓ " : ""}India, APAC or worldwide
+          </button>
         </div>
         {!!catalog.feeds.length && (
           <details>
             <summary>
-              Feed status · employer boards refresh hourly on demand
+              {hosted
+                ? "Feed status · hourly cache"
+                : "Feed snapshot · verify availability"}
             </summary>
             {catalog.feeds.map((f) => (
               <p key={f.key}>
@@ -259,6 +277,9 @@ export function Discover({
               "&location=" +
               where,
           ],
+          ["Wellfound", "https://wellfound.com/jobs"],
+          ["Instahyre", "https://www.instahyre.com/search-jobs/"],
+          ["YC Jobs", "https://www.ycombinator.com/jobs"],
           ["Indeed", "https://in.indeed.com/jobs?q=" + words + "&l=" + where],
           [
             "Naukri",
@@ -286,14 +307,20 @@ export function Discover({
         <p>
           {hosted
             ? "Try another role, location or source."
-            : "Employer feeds run on the private site. Use the portal links above."}
+            : "Check your filters, import a job file or use a portal above."}
         </p>
       )}
       <div className="split">
         {visible.map(({ p, matched, stretch, possible, tracked, report }) => (
           <article className="pane opportunity" key={p.url}>
             <div className="eyebrow">
-              {p.source}
+              {p.source === "Jobicy" ? (
+                <a href="https://jobicy.com" target="_blank" rel="noreferrer">
+                  Jobs by Jobicy
+                </a>
+              ) : (
+                p.source
+              )}
               {p.stale
                 ? " · stale feed"
                 : p.source === "ASAI"
@@ -349,7 +376,7 @@ export function Discover({
             </details>
             <div className="actions">
               <button className="primary" onClick={() => compare(p, cv)}>
-                Compare résumé
+                Compare resume
               </button>
               <button
                 className="control"

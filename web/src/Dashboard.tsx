@@ -1,3 +1,4 @@
+import { LocalCoach } from "./LocalCoach";
 import { Insights } from "./Insights";
 import { Coach, Debrief } from "./Coach";
 import { useState, useEffect } from "react";
@@ -239,6 +240,12 @@ function Answers({
         answers={answers}
         update={set}
       />
+      {text.trim() && (
+        <details className="draftTools">
+          <summary>AI interview feedback</summary>
+          <LocalCoach task="interview" input={q + "\n" + text} />
+        </details>
+      )}
       <Debrief answers={answers} update={set} />
       {data.length > 24000 && (
         <p role="alert">

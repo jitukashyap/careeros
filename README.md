@@ -1,4 +1,14 @@
-# CareerOS · private tracker 0.11.0
+# CareerOS · private tracker 0.14.0
+
+## Release 0.14
+
+[Integration guide](INTEGRATIONS.md) covers the Chrome and Edge job clipper, 16 employer boards, Jobicy, local job snapshots, Google Calendar email alerts, optional direct mail, OpenAI setup, read-only MCP tools and the evidence benchmark.
+
+Discover lets you import a reviewed posting as a draft. Track contacts, referrals, offer terms and decision deadlines on each application. Compare offers alongside job requirements. Resumes, Discover and Compare read local PDF, DOCX and TXT files. The writing editor works on a copy. Interview feedback and resume suggestions can run on device. OpenAI and direct mail are disabled until configured. The public source contains no personal workspace.
+
+## Releases 0.12 and 0.13
+
+Compare two to five jobs or multiple resume versions. Use local evidence checks and optional browser AI. The responsive tracker has guided screens, keyboard navigation and lazy-loaded views.
 
 ## Release 0.11
 
@@ -6,11 +16,11 @@ Discover can use a selected PDF to prioritize roles that match actual work examp
 
 ## Release 0.10
 
-Open Résumés to rank up to five text PDFs plus a pasted résumé against a JD. Check the extracted requirements and edit them before comparing. The score weights required, core and preferred skills at 3, 2 and 1. A mention receives 40% credit. Action verbs are a heuristic. Verify the original lines, dates, experience and eligibility manually. The report can miss synonyms and misread headings or negation.
+Open Resumes to rank up to five text PDFs plus a pasted resume against a JD. Check the extracted requirements and edit them before comparing. The score weights required, core and preferred skills at 3, 2 and 1. A mention receives 40% credit. Action verbs are a heuristic. Verify the original lines, dates, experience and eligibility manually. The report can miss synonyms and misread headings or negation.
 
 Basic runs in the browser. Community can check common skills in comparable public postings. Personal sends only an approved summary and a one-request key through the owner-only Worker to OpenRouter. It requests the free router with provider data collection denied and has no paid fallback. Shared reviews need an optional COMMUNITY_FREE_KEY with a 20-request UTC daily cap. Leave it unset by default. Offline skips discovery and provides a standalone, network-disabled HTML text checker. The dashboard, saved file library and mailbox still use the network.
 
-The private Worker provides profile and employer feeds. PROFILE_NAME is an optional private account label. TRACKER_OWNER must match the authenticated email. Feed searches use fixed employer identifiers with an hour cache, and no résumé text, user preferences or account details. A manually refreshed ASAI snapshot expires after 30 days. Verify all listings on the original site. The standalone Spring UI supports the local comparison and search links. The Worker endpoints require a separate private deployment.
+The private Worker provides profile and employer feeds. PROFILE_NAME is an optional private account label. TRACKER_OWNER must match the authenticated email. Feed searches use fixed employer identifiers with an hour cache, and no resume text, user preferences or account details. A manually refreshed ASAI snapshot expires after 30 days. Verify all listings on the original site. The standalone Spring UI supports the local comparison and search links. The Worker endpoints require a separate private deployment.
 
 ## Release 0.9
 
@@ -26,7 +36,7 @@ Practice now provides rule-based feedback on answer structure, a follow-up promp
 
 ## Release 0.6
 
-On Résumés, paste a job description or select a saved role. Choose a stored document, read a local PDF, or paste text. Review the extracted text and edit the suggested terms before checking coverage. Matches use a local vocabulary and exact boundaries. Highlights cite original lines and can be edited and downloaded. The checker never saves its text or calls an external model. Image-only PDFs need text pasted separately.
+On Resumes, paste a job description or select a saved role. Choose a stored document, read a local PDF, or paste text. Review the extracted text and edit the suggested terms before checking coverage. Matches use a local vocabulary and exact boundaries. Highlights cite original lines and can be edited and downloaded. The checker never saves its text or calls an external model. Image-only PDFs need text pasted separately.
 
 One Spring Boot 3.5 application serves a React 19 / TypeScript tracker. Each authenticated user gets their own workspace at the same origin. This is pilot code, with a second local-only demo build for design review. Use fictional data during evaluation.
 
@@ -78,7 +88,7 @@ The script starts a local PostgreSQL instance and Keycloak realm, waits for disc
 
 Configure DB_URL (PostgreSQL JDBC URL), DB_PASSWORD (career_app), DB_MIGRATOR and DB_MIGRATOR_PASSWORD. The runtime must be a non-owner role named career_app with no elevated privileges or schema creation rights. Create it before migration. Use a dedicated database and schema owner for migrations. Keep the public schema closed to untrusted writers. Use separate migration jobs and disable runtime Flyway for production so the app does not hold elevated credentials.
 
-Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.11.0.jar. Run tests separately against an isolated database.
+Set OIDC_ISSUER, OIDC_ID and OIDC_SECRET for an OIDC client with identity, profile and email scopes. Register the HTTPS callback at /login/oauth2/code/career on your domain. Use TLS and secure cookies. Only trust forwarded headers from an authenticated proxy that overwrites incoming forwarding headers. For server builds use bash build.sh -DskipTests, then java -jar target/careeros-0.14.0.jar. Run tests separately against an isolated database.
 
 Optional SMTP is disabled by default. With approved delivery settings, configure CAREER_EMAIL=true, CAREER_FROM, SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD. Use a verified sign-in email and a STARTTLS relay. The scheduler polls every 30 seconds. Mail is generic and only sent to the verified account address. Verified users can opt into email under Settings. Only reminders due after the start of the current opt-in period qualify. In-app due items remain visible without SMTP.
 
@@ -86,9 +96,9 @@ Optional SMTP is disabled by default. With approved delivery settings, configure
 
 - Save a job with title and company. A link needs no description. Salary is free text so people can include a currency, pay period and range. The application date is optional. Each card represents one opportunity or attempt. Create a separate card for reapplication.
 - Use board, list, search, filters, sort, menu actions or drag-and-drop. Closed and archived records are available from the status selector. Closing or archiving marks open reminders complete. Reopening does not reactivate them.
-- Add PDFs under Résumés. Every upload is a new immutable version. To record what went out, open the job, attach the exact résumé and confirm. No application is sent. One file is sealed per submission. Job edits cannot replace the file or rewrite the original snapshot. Explicit job deletion removes that history and unlocks any otherwise unused PDF.
+- Add PDFs under Resumes. Every upload is a new immutable version. To record what went out, open the job, attach the exact resume and confirm. No application is sent. One file is sealed per submission. Job edits cannot replace the file or rewrite the original snapshot. Explicit job deletion removes that history and unlocks any otherwise unused PDF.
 - Reminders support scheduling, completing, reopening, editing the time and deleting. Dates render in the viewer's local zone. The due indicator refreshes every 30 seconds. Settings provides a ZIP export with JSON and PDFs. Account deletion removes this application's live data and invalidates access to that workspace. It does not delete the identity provider's account or historical backups.
-- The implementation deliberately excludes job scraping, automatic applications, generative AI, billing and team access.
+- The tracker does not submit job applications or contact recruiters.
 
 ## Data and security
 

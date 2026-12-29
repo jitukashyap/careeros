@@ -8,8 +8,8 @@ export OIDC_ISSUER=http://localhost:8180/realms/career-local OIDC_ID=career OIDC
 export SERVER_ADDRESS=127.0.0.1
 for n in {1..90}; do
   if curl -fs "$OIDC_ISSUER/.well-known/openid-configuration" >/dev/null; then
-    ./build.sh -DskipTests
-    exec java -jar target/careeros-0.11.0.jar
+    bash build.sh -DskipTests
+    exec java -jar target/careeros-0.14.0.jar
   fi
   sleep 2
 done

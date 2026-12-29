@@ -31,7 +31,17 @@ const canon = (s: string) =>
     .replace(/bangalore/g, "bengaluru")
     .replace(/\s+/g, " ");
 
-const clean = (s: string) => s.split(/[?#]/)[0].replace(/\/$/, "");
+const clean = (s: string) => {
+  try {
+    const u = new URL(s);
+    const id = ["gh_jid", "jobId", "currentJobId", "jk"]
+      .map((k) => u.searchParams.get(k))
+      .find(Boolean);
+    return u.origin + u.pathname.replace(/\/$/, "") + (id ? "?id=" + id : "");
+  } catch {
+    return s;
+  }
+};
 export function rank(
   postings: Posting[],
   applied: Job[],
@@ -80,7 +90,7 @@ export function rank(
     const text = p.title + "\n" + p.description;
     const matched = skills.filter((x) => hasTerm(text, x));
     const yearsMin = Number(
-      (p.experience || p.description).match(
+      (p.experience + " " + p.description).match(
         /\b(\d{1,2})\s*(?:\+|[-–]\s*\d+)?\s*(?:years?|yrs?)\b/i,
       )?.[1],
     );
@@ -135,4 +145,10 @@ export function market(roles: Posting[], terms: string[]) {
     count: sample.length,
     skills: [...counts].sort((a, b) => b[1] - a[1]).slice(0, 10),
   };
+}
+// These are location labels, never a work-authorization or visa inference.
+export function indiaRegion(location: string) {
+  return /\b(india|bengaluru|bangalore|hyderabad|delhi|gurugram|gurgaon|mumbai|pune|chennai|noida|kolkata|ahmedabad|kochi|anywhere|worldwide|apac|asia pacific|global)\b|,\s*IN$/i.test(
+    location,
+  );
 }

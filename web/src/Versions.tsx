@@ -42,7 +42,7 @@ export function Versions({
         className="scrollGrid"
         tabIndex={0}
         role="region"
-        aria-label="Résumé version comparison"
+        aria-label="Resume version comparison"
       >
         <table>
           <thead>

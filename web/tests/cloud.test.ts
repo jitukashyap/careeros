@@ -230,3 +230,22 @@ test("Invalid answer structure and unsupported links are rejected", async () => 
     assert.equal((await call(w, post(s))).status, 400);
   }
 });
+test("Private contact and offer fields round trip, invalid deadlines fail", async () => {
+  const { call } = fixture();
+  const s = empty();
+  applyJob(s, {
+    ...blank(),
+    company: "Example",
+    title: "Engineer",
+    contact: "Sam",
+    referral: "Former colleague",
+    offer: "Annual bonus",
+    deadline: "2027-02-29",
+  });
+  assert.equal((await call(w, post(s))).status, 400);
+  s.jobs[0].deadline = "2027-02-28";
+  assert.equal((await call(w, post(s))).status, 200);
+  const after = await (await call(w)).json();
+  assert.equal(after.state.jobs[0].offer, "Annual bonus");
+  assert.equal(after.state.jobs[0].contact, "Sam");
+});

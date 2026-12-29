@@ -1,3 +1,4 @@
+import { resumeText } from "./resume";
 import { useState, useRef, useEffect } from "react";
 import {
   Plus,
@@ -11,7 +12,7 @@ import {
 } from "lucide-react";
 import { Modes, Review, type Mode } from "./Modes";
 import { Match } from "./Match";
-import { pdfText } from "./coverage";
+
 import { fileData } from "./store";
 import { evidence } from "./inbox";
 import { assess, evidenceLabel, letters } from "./comparison";
@@ -115,7 +116,7 @@ export function Compare(props: Props) {
     reset();
     set(examples);
     demo(true);
-    write({ name: "Example résumé", text: exampleCV });
+    write({ name: "Example resume", text: exampleCV });
     run(
       examples.map((s) => s.description),
       exampleCV,
@@ -133,10 +134,10 @@ export function Compare(props: Props) {
     wait(true);
     reset();
     try {
-      update({ name, text: await pdfText(await get()) });
+      update({ name, text: await resumeText(await get(), name) });
     } catch {
       tell(
-        "Couldn’t read this PDF. Use a text PDF up to 3 MB and 15 pages or paste its text. The previous input is unchanged.",
+        "Use PDF, DOCX or TXT up to 3 MB or paste the text. PDFs need selectable text and up to 15 pages. The previous input is unchanged.",
       );
     } finally {
       wait(false);
@@ -156,7 +157,7 @@ export function Compare(props: Props) {
       mode: p.job?.mode || "",
       experience: "",
       cv: cv.text.trim()
-        ? { ...cv, name: cv.name || "Pasted résumé" }
+        ? { ...cv, name: cv.name || "Pasted resume" }
         : undefined,
     });
     tab(1);
@@ -172,6 +173,9 @@ export function Compare(props: Props) {
     ["Location", (j) => j.location],
     ["Work mode", (j) => j.mode],
     ["Salary", (j) => j.salary],
+    ["Offer", (j) => j.offer || ""],
+    ["Decide by", (j) => j.deadline || ""],
+    ["Referral", (j) => j.referral || ""],
     ["Applied", (j) => j.applied],
     ["Latest email", (j) => evidence(j)[0]?.kind || ""],
     [
@@ -218,11 +222,11 @@ export function Compare(props: Props) {
       <div className="scopeTabs">
         <button aria-pressed={view === 0} onClick={() => tab(0)}>
           <BriefcaseBusiness />
-          Jobs <small>2–5 roles · one optional résumé</small>
+          Jobs <small>2–5 roles · one optional resume</small>
         </button>
         <button aria-pressed={view === 1} onClick={() => tab(1)}>
           <FileText />
-          Résumé versions <small>One job · up to five PDFs plus text</small>
+          Resume versions <small>One job · up to five files plus text</small>
         </button>
       </div>
       <div hidden={view !== 0}>
@@ -376,25 +380,25 @@ export function Compare(props: Props) {
           </div>
           <div className="cvLine">
             <h3>
-              Check my résumé against every job <small>Optional</small>
+              Check my resume against every job <small>Optional</small>
             </h3>
             <div className="split">
               <textarea
-                aria-label="Résumé for all jobs"
+                aria-label="Resume for all jobs"
                 disabled={loading}
                 rows={3}
                 maxLength={60000}
-                placeholder="Paste résumé text to see evidence scores and gaps…"
+                placeholder="Paste resume text to see evidence scores and gaps…"
                 value={cv.text}
                 onChange={(e) => update({ name: "", text: e.target.value })}
               />
               <div className="stack">
                 <label className="fileDrop">
                   <Upload />
-                  Use a PDF · 3 MB max
+                  Use PDF, DOCX or TXT · 3 MB max
                   <input
                     type="file"
-                    accept=".pdf"
+                    accept=".pdf,.docx,.txt"
                     disabled={loading}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -405,7 +409,7 @@ export function Compare(props: Props) {
                 </label>
                 {mode !== "Offline" && state.docs.length > 0 && (
                   <select
-                    aria-label="Use saved résumé"
+                    aria-label="Use saved resume"
                     value=""
                     disabled={loading}
                     onChange={(e) => {
@@ -427,12 +431,12 @@ export function Compare(props: Props) {
                     disabled={loading}
                     onClick={() => update({ name: "", text: "" })}
                   >
-                    Remove {cv.name || "résumé"}
+                    Remove {cv.name || "resume"}
                   </button>
                 )}
               </div>
             </div>
-            <div role="status">{loading ? "Reading PDF…" : error}</div>
+            <div role="status">{loading ? "Reading file…" : error}</div>
           </div>
           <div className="actions">
             <button
@@ -465,7 +469,7 @@ export function Compare(props: Props) {
                   ? "Some roles need more information"
                   : result.winners.length > 1
                     ? "Equal top coverage · " + result.winners.join(", ")
-                    : "Strongest résumé coverage · " +
+                    : "Strongest resume coverage · " +
                       pair[letters.indexOf(result.winners[0])].title}
             </h2>
             <p>
@@ -481,7 +485,7 @@ export function Compare(props: Props) {
               in skills or priority.{" "}
               {withCV
                 ? "Scores measure evidence in the supplied text. Verify the full job descriptions, experience and eligibility before deciding."
-                : "Add a résumé above and compare again to see which roles your examples support."}
+                : "Add a resume above and compare again to see which roles your examples support."}
             </p>
             {withCV && result.skills.length > 0 && (
               <button
@@ -506,7 +510,7 @@ export function Compare(props: Props) {
                       <p>
                         Unscored ·{" "}
                         {p.description.trim()
-                          ? "No recognized skills. Use Review résumé to add custom skills."
+                          ? "No recognized skills. Use Review resume to add custom skills."
                           : "Add a job description for skill analysis."}
                       </p>
                     ) : withCV ? (
@@ -567,7 +571,7 @@ export function Compare(props: Props) {
                       )}
                     {r.exp && <p>Experience · {r.exp}</p>}
                     <button className="control" onClick={() => openStudio(i)}>
-                      Review résumé for {letters[i]}
+                      Review resume for {letters[i]}
                     </button>
                     <details>
                       <summary>Original description</summary>
@@ -648,7 +652,7 @@ export function Compare(props: Props) {
                                     <p>{c.need}</p>
                                     {withCV && (
                                       <>
-                                        <b>Résumé</b>
+                                        <b>Resume</b>
                                         <p>
                                           {c.line || "No matching line found."}
                                         </p>

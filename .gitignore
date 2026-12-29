@@ -34,3 +34,7 @@ tracker.json
 credentials*.json
 client_secret*.json
 .DS_Store
+.venv/
+__pycache__/
+*.pyc
+tools/*.private.json

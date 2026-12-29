@@ -38,7 +38,16 @@ class Tracker {
        @NotNull @Size(max=40) String mode,@NotNull @Size(max=240) String salary,
        @NotNull @Size(max=2048) String url,@NotNull @Size(max=5000) String notes,
        @NotNull @Size(max=40000) String description,@NotNull @Pattern(regexp="Saved|Applied|Interview|Offer|Closed") String stage,
-       String applied,UUID resume,boolean archived,@Size(max=16000) String mail,@Size(max=24000) String practice) {}
+       String applied,UUID resume,boolean archived,@Size(max=16000) String mail,@Size(max=24000) String practice,
+       @Size(max=240) String contact,@Size(max=240) String referral,
+       @Size(max=1200) String offer,@Size(max=10) String deadline) {
+        Job {
+            contact=Objects.toString(contact,"");
+            referral=Objects.toString(referral,"");
+            offer=Objects.toString(offer,"");
+            deadline=Objects.toString(deadline,"");
+        }
+    }
     record Reminder(@NotNull UUID id,int version,@NotNull UUID job,
        @NotBlank @Size(max=240) String title,@NotNull Instant due,boolean done){}
     private void check(boolean ok,HttpStatus status){if(!ok)throw new ResponseStatusException(status);}
@@ -66,7 +75,7 @@ class Tracker {
         state.put("jobs",db.queryForList("""
           select id,version,company,title,location,mode,salary,url,notes,description,stage,
           coalesce(to_char(applied,'YYYY-MM-DD'),'') as applied,coalesce(resume::text,'') as resume,
-          archived,created,updated,mail,practice from job order by updated desc
+          archived,created,updated,mail,practice,contact,referral,offer,deadline from job order by updated desc
           """));
         state.put("tasks",db.queryForList("select id,job,version,title,due,done from reminder order by due"));
         state.put("docs",db.queryForList("select id,name,octet_length(content) as size,created from resume order by created desc"));
@@ -83,6 +92,7 @@ class Tracker {
         if(workspace.replay(owner,key,"job",mapper.writeValueAsBytes(j)))return;
         java.sql.Date applied=null;
         try{
+            if(!j.deadline.isBlank())LocalDate.parse(j.deadline);
             if(j.applied!=null&&!j.applied.isBlank())applied=java.sql.Date.valueOf(LocalDate.parse(j.applied));
             if(!j.url.isBlank()){
                 URI link=URI.create(j.url);
@@ -112,13 +122,13 @@ class Tracker {
         if(v==0){
             check(db.queryForObject("select count(*) from job",Long.class)<500,HttpStatus.TOO_MANY_REQUESTS);
             changed(db.update("""
-               insert into job(owner,id,company,title,location,mode,salary,url,notes,description,stage,applied,resume,archived,mail,practice)
-               values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) on conflict do nothing
-               """,owner,id,j.company,j.title,j.location,j.mode,j.salary,j.url,j.notes,j.description,j.stage,applied,j.resume,j.archived,j.mail,j.practice));
+               insert into job(owner,id,company,title,location,mode,salary,url,notes,description,stage,applied,resume,archived,mail,practice,contact,referral,offer,deadline)
+               values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) on conflict do nothing
+               """,owner,id,j.company,j.title,j.location,j.mode,j.salary,j.url,j.notes,j.description,j.stage,applied,j.resume,j.archived,j.mail,j.practice,j.contact,j.referral,j.offer,j.deadline));
         }else changed(db.update("""
             update job set company=?,title=?,location=?,mode=?,salary=?,url=?,notes=?,description=?,stage=?,
-            applied=?,resume=?,archived=?,mail=?,practice=? where id=? and version=?
-            """,j.company,j.title,j.location,j.mode,j.salary,j.url,j.notes,j.description,j.stage,applied,j.resume,j.archived,j.mail,j.practice,id,v));
+            applied=?,resume=?,archived=?,mail=?,practice=?,contact=?,referral=?,offer=?,deadline=? where id=? and version=?
+            """,j.company,j.title,j.location,j.mode,j.salary,j.url,j.notes,j.description,j.stage,applied,j.resume,j.archived,j.mail,j.practice,j.contact,j.referral,j.offer,j.deadline,id,v));
     }
     @PutMapping("/reminders/{id}")
     void task(@AuthenticationPrincipal OidcUser user,HttpSession session,@PathVariable UUID id,

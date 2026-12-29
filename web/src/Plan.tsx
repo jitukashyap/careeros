@@ -1,8 +1,15 @@
+import { useContext } from "react";
+import { OpenAIAvailable } from "./Providers";
+import { plainDraft } from "./writing";
 import { useState, useEffect, useRef } from "react";
 import { Sparkles, Copy } from "lucide-react";
 import { checkModel, generate, planPrompt, type Availability } from "./plan";
 import type { Mode } from "./Modes";
 export function Plan({ initial, mode }: { initial: string; mode: Mode }) {
+  const openaiAvailable = useContext(OpenAIAvailable);
+  const [usePaid, selectPaid] = useState(false),
+    [confirmed, confirm] = useState(false);
+  const paid = mode === "Personal" && openaiAvailable && usePaid;
   const local = mode === "Basic" || mode === "Offline";
   const [status, setStatus] = useState<Availability | "checking">(
       local ? "checking" : "unavailable",
@@ -70,21 +77,27 @@ export function Plan({ initial, mode }: { initial: string; mode: Mode }) {
             "Content-Type": "application/json",
             "X-CareerOS-Review": "1",
           },
-          body: JSON.stringify({ mode, summary, key: key.trim() }),
+          body: JSON.stringify(
+            paid
+              ? { mode, summary, provider: "openai", confirmed }
+              : { mode, summary, key: key.trim() },
+          ),
         });
         if (!response.ok) {
           tell(
-            response.status === 429
-              ? "Free limit reached. Try again later or use Basic."
-              : mode === "Personal" && [400, 401].includes(response.status)
-                ? "Check your OpenRouter key and try again."
-                : "Free review unavailable. Try Basic. No paid model was requested.",
+            paid
+              ? "OpenAI review failed or the daily limit was reached. No fallback request was made."
+              : response.status === 429
+                ? "Free limit reached. Try again later or use Basic."
+                : mode === "Personal" && [400, 401].includes(response.status)
+                  ? "Check your OpenRouter key and try again."
+                  : "Free review unavailable. Try Basic. No paid model was requested.",
           );
           return;
         }
         result = (await response.json()).answer;
       }
-      if (!c.signal.aborted) show(result);
+      if (!c.signal.aborted) show(plainDraft(result));
     } catch {
       if (!c.signal.aborted)
         tell(
@@ -92,6 +105,7 @@ export function Plan({ initial, mode }: { initial: string; mode: Mode }) {
         );
     } finally {
       enter("");
+      confirm(false);
       wait("");
       controller.current = null;
     }
@@ -101,18 +115,41 @@ export function Plan({ initial, mode }: { initial: string; mode: Mode }) {
       <h3>
         <Sparkles /> {local ? "Free on-device AI plan" : mode + " AI plan"}
       </h3>
+      {mode === "Personal" &&
+        (openaiAvailable ? (
+          <label>
+            Provider
+            <select
+              value={paid ? "openai" : "openrouter"}
+              disabled={!!busy}
+              onChange={(e) => {
+                selectPaid(e.target.value === "openai");
+                enter("");
+                confirm(false);
+                clear();
+              }}
+            >
+              <option value="openrouter">OpenRouter free</option>
+              <option value="openai">OpenAI API (paid)</option>
+            </select>
+          </label>
+        ) : (
+          <p>OpenAI is off. The site owner can configure it separately.</p>
+        ))}
       <p>
-        {local
-          ? status === "checking"
-            ? "Checking this browser…"
-            : status === "available"
-              ? "Ready on this device. No API key needed."
-              : canDownload
-                ? "Your browser needs a model download first. It may use several GB of storage and data. Generation runs locally."
-                : mode === "Offline"
-                  ? "No installed model is available. Your evidence report still works offline."
-                  : "This browser can’t run the local model. Copy a ready-to-use prompt for a chat of your choice. Nothing is sent automatically."
-          : "Only the summary you approve goes through CareerOS to OpenRouter and a free model provider. Remove personal details. Capacity varies."}
+        {paid
+          ? "Your edited summary will go to OpenAI through the private server. API charges apply. Five requests per UTC day at most."
+          : local
+            ? status === "checking"
+              ? "Checking this browser…"
+              : status === "available"
+                ? "Ready on this device. No API key needed."
+                : canDownload
+                  ? "Your browser needs a model download first. It may use several GB of storage and data. Generation runs locally."
+                  : mode === "Offline"
+                    ? "No installed model is available. Your evidence report still works offline."
+                    : "This browser can’t run the local model. Copy a ready-to-use prompt for a chat of your choice. Nothing is sent automatically."
+            : "Only the summary you approve goes through CareerOS to OpenRouter and a free model provider. Remove personal details. Capacity varies."}
       </p>
       {(ready || mode !== "Offline") && (
         <>
@@ -125,11 +162,23 @@ export function Plan({ initial, mode }: { initial: string; mode: Mode }) {
               value={summary}
               onChange={(e) => {
                 edit(e.target.value);
+                confirm(false);
                 clear();
               }}
             />
           </label>
-          {mode === "Personal" && (
+          {paid && (
+            <label>
+              <input
+                type="checkbox"
+                checked={confirmed}
+                disabled={!!busy}
+                onChange={(e) => confirm(e.target.checked)}
+              />
+              I approve sending this summary and using paid API credits.
+            </label>
+          )}
+          {mode === "Personal" && !paid && (
             <label>
               OpenRouter key · sent once through the private server and cleared
               after the request
@@ -150,7 +199,7 @@ export function Plan({ initial, mode }: { initial: string; mode: Mode }) {
                 disabled={
                   !!busy ||
                   !summary.trim() ||
-                  (mode === "Personal" && !key.trim())
+                  (mode === "Personal" && (paid ? !confirmed : !key.trim()))
                 }
                 onClick={run}
               >
@@ -158,7 +207,9 @@ export function Plan({ initial, mode }: { initial: string; mode: Mode }) {
                   ? canDownload
                     ? "Download model and create plan"
                     : "Generate free plan"
-                  : "Send summary for free plan"}
+                  : paid
+                    ? "Send to OpenAI"
+                    : "Send summary for free plan"}
               </button>
             )}
             {busy ? (
